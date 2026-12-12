@@ -81,9 +81,13 @@
 
         <div class="field">
           <label for="localBodyName">Local Body Name <span class="req">*</span></label>
-          <input type="text" id="localBodyName" list="localBodyList" class="title-case" placeholder="e.g., Neyyattinkara" />
-          <datalist id="localBodyList"></datalist>
-          <span class="hint">Map auto-zooms here when entered.</span>
+          <select id="localBodyName" data-other="localBodyOtherWrap">
+            <option value="">-- Select District &amp; Type first --</option>
+          </select>
+          <div class="other-wrap" id="localBodyOtherWrap">
+            <input type="text" id="localBodyOther" class="title-case" placeholder="Enter Local Body Name" />
+          </div>
+          <span class="hint">Map auto-zooms here when selected.</span>
         </div>
 
         <div class="field">
