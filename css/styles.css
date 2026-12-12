@@ -368,3 +368,38 @@ table.summary-table th { background: #f1f5f9; width: 32%; color: #334155; }
   .span-2 { grid-column: span 1; }
   .card { padding: 16px; }
 }
+/* Feel-Good Journey Summary Card */
+.journey-prompt {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  font-size: 0.86rem;
+}
+.journey-card {
+  margin-top: 14px;
+  padding: 16px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+  border: 1px solid #93c5fd;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: #1e293b;
+}
+.live-ticker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+.ticker-pill {
+  background: #fff;
+  border: 1px solid #bfdbfe;
+  color: var(--primary);
+  padding: 4px 10px;
+  border-radius: 16px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
