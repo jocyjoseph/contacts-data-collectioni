@@ -59,6 +59,11 @@
           <select id="district"></select>
         </div>
 
+        <div class="field" id="wrapRO">
+          <label for="regionalOffice">VHSE Regional Office <span class="req">*</span></label>
+          <select id="regionalOffice"></select>
+        </div>
+
         <div class="field">
           <label for="taluk">Taluk <span class="req">*</span></label>
           <select id="taluk"></select>
@@ -76,7 +81,8 @@
 
         <div class="field">
           <label for="localBodyName">Local Body Name <span class="req">*</span></label>
-          <input type="text" id="localBodyName" class="title-case" placeholder="e.g., Neyyattinkara" />
+          <input type="text" id="localBodyName" list="localBodyList" class="title-case" placeholder="e.g., Neyyattinkara" />
+          <datalist id="localBodyList"></datalist>
           <span class="hint">Map auto-zooms here when entered.</span>
         </div>
 
@@ -94,7 +100,7 @@
           <span class="hint" id="pinStatusHint">Auto-loads Post Offices on 6 digits.</span>
         </div>
 
-        <div class="field span-2">
+        <div class="field">
           <label for="postOffice">Post Office <span class="req">*</span></label>
           <select id="postOffice" data-other="postOfficeOtherWrap">
             <option value="">-- Enter 6-digit PIN first --</option>
@@ -351,19 +357,22 @@
   </div>
   <div class="staff-body">
     <div id="staffAlert" class="banner"></div>
+
     <div id="selfSuccessBox" class="share-box" style="display:none; margin-top:0; margin-bottom:16px;">
       <strong>Submission Successful!</strong>
       <p id="selfSuccessMsg" style="font-size:0.85rem; margin:6px 0 12px;"></p>
+
       <div id="journeyPromptBox" class="journey-prompt">
-        <span>Want to see a quick 5-line snapshot of your life &amp; service journey so far?</span>
+        <span>Want to see a quick snapshot of your life &amp; service journey so far?</span>
         <div style="margin-top:8px;">
           <button type="button" class="btn btn-teal btn-sm" id="showJourneyBtn">Yes, Show My Snapshot</button>
         </div>
       </div>
 
       <div id="journeyCardBox" class="journey-card" style="display:none;">
-        <strong style="color:var(--primary); font-size:0.95rem;">Your Service &amp; Life Snapshot</strong>
-        <div class="live-ticker" id="liveLivedCounter"></div>
+        <strong style="color:var(--primary); font-size:1rem;">Your Life Snapshot</strong>
+        <p id="liveLivedSentence" style="font-weight:600; color:#0f172a; margin:8px 0 6px;"></p>
+        <blockquote id="journeyQuote" style="font-style:italic; color:#0f766e; border-left:3px solid #0f766e; padding-left:10px; margin:8px 0 12px; font-size:0.88rem;"></blockquote>
         <div id="journeyText"></div>
         <div style="margin-top:10px;">
           <button type="button" class="btn btn-outline btn-sm" id="copyJourneyBtn">Copy Snapshot</button>
@@ -375,6 +384,7 @@
         <button type="button" class="btn btn-secondary" id="selfSubmitAnotherBtn">Submit Another</button>
       </div>
     </div>
+
     <div id="selfFormBody" style="display:none;">
       <p class="desc" style="margin-bottom:14px;">Enter your official contact details accurately. Your entry will be reviewed by the Principal / Head of Office.</p>
       <div id="selfStaffFormContainer"></div>
