@@ -11,6 +11,19 @@ const TRACKED_SETUP_FIELDS = [
 
 let leafletMap = null;
 let gateMarker = null;
+let LOCAL_BODIES_DATA = CONFIG.URBAN_LOCAL_BODIES;
+
+async function loadLocalBodiesData() {
+  try {
+    const res = await fetch("data/local-bodies.json");
+    if (res.ok) {
+      LOCAL_BODIES_DATA = await res.json();
+      updateLocalBodyDropdown();
+    }
+  } catch (e) {
+    console.warn("Could not load data/local-bodies.json, using built-in urban list.");
+  }
+}
 
 function initGateMap() {
   leafletMap = L.map("gateMap").setView([10.35, 76.4], 7);
@@ -138,20 +151,21 @@ function handleDistrictChange() {
 
   const taluks = CONFIG.TALUKS_BY_DISTRICT[distName] || [];
   populateSelect(document.getElementById("taluk"), taluks, false, "-- Select Taluk --");
-  updateLocalBodySuggestions();
+  updateLocalBodyDropdown();
   updateTreasuryDropdown();
 
   if (distObj && leafletMap && !gateMarker) leafletMap.setView([distObj.lat, distObj.lng], 11);
 }
 
-// 2b. District + Local Body Type -> Autocomplete Urban Local Bodies
-function updateLocalBodySuggestions() {
+// 2b. District + Local Body Type -> Strict Contextual Local Body Dropdown
+function updateLocalBodyDropdown() {
   const dist = document.getElementById("district").value;
   const lbType = document.getElementById("localBodyType").value;
-  const dl = document.getElementById("localBodyList");
-  if (!dl) return;
-  const items = (CONFIG.URBAN_LOCAL_BODIES[dist] && CONFIG.URBAN_LOCAL_BODIES[dist][lbType]) || [];
-  dl.innerHTML = items.map(name => `<option value="${escapeHtml(name)}"></option>`).join("");
+  const sel = document.getElementById("localBodyName");
+  if (!sel) return;
+
+  const items = (LOCAL_BODIES_DATA[dist] && LOCAL_BODIES_DATA[dist][lbType]) || [];
+  populateSelect(sel, [...items].sort(), true, items.length ? "-- Select Local Body --" : "-- Select Other to Type --");
 }
 
 // 3. District + Taluk -> Contextual Treasury Dropdown (Sub-Treasury + Nearest District Treasuries)
@@ -196,7 +210,7 @@ function updateTreasuryDropdown() {
 
 // 4. Local Body -> Auto-Zoom Map
 async function handleLocalBodyZoom() {
-  const lb = cleanSpaces(document.getElementById("localBodyName").value);
+  const lb = getSelOrOther(document.getElementById("localBodyName"), document.getElementById("localBodyOther"));
   const taluk = document.getElementById("taluk").value;
   const dist = document.getElementById("district").value;
   if (!lb || !dist || !leafletMap) return;
@@ -259,9 +273,11 @@ async function handleFetchMasterRecord() {
     }
     if (d.localBodyType) {
       document.getElementById("localBodyType").value = d.localBodyType;
-      updateLocalBodySuggestions();
+      updateLocalBodyDropdown();
     }
-    if (d.localBodyName) document.getElementById("localBodyName").value = d.localBodyName;
+    if (d.localBodyName) {
+      setSelVal(document.getElementById("localBodyName"), document.getElementById("localBodyOther"), document.getElementById("localBodyOtherWrap"), d.localBodyName);
+    }
     if (d.treasury) setSelVal(document.getElementById("treasury"), document.getElementById("treasuryOther"), document.getElementById("treasuryOtherWrap"), d.treasury);
     if (d.pin) {
       document.getElementById("pin").value = d.pin;
@@ -353,7 +369,7 @@ function collectAndValidateSetup() {
     code, type, district, regionalOffice,
     taluk: document.getElementById("taluk").value,
     localBodyType: document.getElementById("localBodyType").value,
-    localBodyName: toSmartTitleCase(document.getElementById("localBodyName").value),
+    localBodyName: getSelOrOther(document.getElementById("localBodyName"), document.getElementById("localBodyOther")),
     treasury: getSelOrOther(document.getElementById("treasury"), document.getElementById("treasuryOther")),
     pin: cleanSpaces(document.getElementById("pin").value),
     postOffice: getSelOrOther(document.getElementById("postOffice"), document.getElementById("postOfficeOther")),
