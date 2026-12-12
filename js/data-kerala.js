@@ -136,12 +136,10 @@ const CONFIG = {
 
   BLOOD_GROUPS: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
 
-  MOTIVATING_QUOTES: [
+  GENERAL_QUOTES: [
     "“The best way to predict the future is to create it.” — Peter Drucker",
     "“Small daily improvements over time lead to stunning results.” — Robin Sharma",
-    "“Education is the most powerful weapon which you can use to change the world.” — Nelson Mandela",
     "“Do what you can, with what you have, where you are.” — Theodore Roosevelt",
-    "“A good teacher can inspire hope, ignite the imagination, and instill a love of learning.” — Brad Henry",
     "“Success is the sum of small efforts, repeated day in and day out.” — Robert Collier",
     "“Act as if what you do makes a difference. It does.” — William James",
     "“Quality is not an act, it is a habit.” — Aristotle",
@@ -151,6 +149,26 @@ const CONFIG = {
     "“Great things are done by a series of small things brought together.” — Vincent van Gogh",
     "“You are never too old to set another goal or to dream a new dream.” — C. S. Lewis",
     "“Happiness is not something ready-made. It comes from your own actions.” — Dalai Lama",
-    "“Keep your face always toward the sunshine—and shadows will fall behind you.” — Walt Whitman"
+    "“Keep your face always toward the sunshine—and shadows will fall behind you.” — Walt Whitman",
+    "“Excellence is doing ordinary things extraordinarily well.” — John W. Gardner",
+    "“The secret of getting ahead is getting started.” — Mark Twain"
+  ],
+
+  TEACHING_QUOTES: [
+    "“Education is the most powerful weapon which you can use to change the world.” — Nelson Mandela",
+    "“A good teacher can inspire hope, ignite the imagination, and instill a love of learning.” — Brad Henry",
+    "“Teaching is the one profession that creates all other professions.”",
+    "“It takes a big heart to help shape little minds.”",
+    "“The influence of a great teacher can never be erased.”",
+    "“A teacher affects eternity; they can never tell where their influence stops.” — Henry Adams",
+    "“Teachers plant seeds of knowledge that grow forever.”",
+    "“To teach is to touch a life forever.”",
+    "“The art of teaching is the art of assisting discovery.” — Mark Van Doren",
+    "“Good teachers know how to bring out the best in students.” — Charles Kuralt",
+    "“One book, one pen, one child, and one teacher can change the world.” — Malala Yousafzai",
+    "“Teaching kids to count is fine, but teaching them what counts is best.” — Bob Talbert",
+    "“Better than a thousand days of diligent study is one day with a great teacher.” — Japanese Proverb",
+    "“A great teacher takes a hand, opens a mind, and touches a heart.”",
+    "“What a teacher writes on the blackboard of life can never be erased.”"
   ]
 };
