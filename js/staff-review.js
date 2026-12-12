@@ -77,6 +77,21 @@ function buildStaffFormHTML(prefix, isSchool, courses, isMobileLayout = false) {
       </div>
 
       <div class="field">
+        <label for="${prefix}_gender">Gender <span class="req">*</span></label>
+        <select id="${prefix}_gender">
+          <option value="">-- Select --</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="${prefix}_dob">Date of Birth <span class="req">*</span></label>
+        <input type="date" id="${prefix}_dob" max="${today}" />
+      </div>
+
+      <div class="field">
         <label for="${prefix}_desig">Designation <span class="req">*</span></label>
         <select id="${prefix}_desig"></select>
         <div class="other-wrap" id="${prefix}_desigOtherWrap">
@@ -160,11 +175,17 @@ function buildStaffFormHTML(prefix, isSchool, courses, isMobileLayout = false) {
       <div class="field">
         <label for="${prefix}_dojVhse" id="${prefix}_dojVhseLbl">Date of Joining in VHSE <span class="req">*</span></label>
         <input type="date" id="${prefix}_dojVhse" max="${today}" />
+        <label class="inline-check">
+          <input type="checkbox" id="${prefix}_sameAsService" /> Same as Joining in Service
+        </label>
       </div>
 
       <div class="field">
         <label for="${prefix}_doj">Date of Joining Current Institution (Optional)</label>
         <input type="date" id="${prefix}_doj" max="${today}" />
+        <label class="inline-check">
+          <input type="checkbox" id="${prefix}_sameAsVhse" /> Same as Joining in VHSE
+        </label>
       </div>
 
       <div class="field">
@@ -328,6 +349,26 @@ function wireStaffForm(prefix, isSchool, courses) {
   });
   $("email").addEventListener("blur", () => { $("email").value = cleanSpaces($("email").value).toLowerCase(); });
 
+  const syncSameDates = () => {
+    if ($("sameAsService").checked) {
+      $("dojVhse").value = $("dojService").value;
+      $("dojVhse").disabled = true;
+    } else {
+      $("dojVhse").disabled = false;
+    }
+    if ($("sameAsVhse").checked) {
+      $("doj").value = $("dojVhse").value;
+      $("doj").disabled = true;
+    } else {
+      $("doj").disabled = false;
+    }
+  };
+
+  $("sameAsService").addEventListener("change", syncSameDates);
+  $("sameAsVhse").addEventListener("change", syncSameDates);
+  $("dojService").addEventListener("change", syncSameDates);
+  $("dojVhse").addEventListener("change", syncSameDates);
+
   refreshSubjectOptions();
   updateVisibility();
 
@@ -337,6 +378,8 @@ function wireStaffForm(prefix, isSchool, courses) {
       const isGuest = status === "Guest / Daily Wage";
       const pen = ($("pen").value || "").replace(/\D/g, "");
       const name = toSmartTitleCase($("name").value, true);
+      const gender = $("gender").value;
+      const dob = $("dob").value;
       const designation = getSelOrOther($("desig"), $("desigOther"));
       const alsoTeaches = isSchool && category === "Administrative Staff" && $("alsoTeaches").checked;
       const needsTeach = isSchool && (category === "Teaching Staff" || alsoTeaches);
@@ -364,6 +407,9 @@ function wireStaffForm(prefix, isSchool, courses) {
       if (!isGuest && !isValidPen(pen)) return { error: "Enter a valid 6–7 digit PEN (no dummy patterns like 123456)." };
       if (isGuest && pen && !isValidPen(pen)) return { error: "Entered PEN must be a valid 6–7 digit number." };
       if (!isValidName(name)) return { error: "Enter a valid Staff Name (letters, spaces, dots only)." };
+      if (!gender) return { error: "Select Gender." };
+      if (!dob) return { error: "Enter Date of Birth." };
+      if (dojService && dob >= dojService) return { error: "Date of Birth must be earlier than Date of Joining in Service." };
       if (!designation) return { error: "Select or specify Designation." };
       if (needsTeach && (!course || !subject)) return { error: "Course Currently Teaching and Subject are required." };
       if (!isValidMobile(primaryMobile)) return { error: "Enter a valid 10-digit Primary Mobile." };
@@ -381,7 +427,7 @@ function wireStaffForm(prefix, isSchool, courses) {
       return {
         data: {
           category: alsoTeaches ? "Administrative (Also Teaching)" : category,
-          pen, name, designation, alsoTeaches, subject, course,
+          pen, name, gender, dob, designation, alsoTeaches, subject, course,
           primaryMobile, alternateMobile,
           callPref: alternateMobile ? $("callPref").value : "Primary",
           waPref: alternateMobile ? $("waPref").value : "Primary",
@@ -396,6 +442,8 @@ function wireStaffForm(prefix, isSchool, courses) {
       setSelVal($("status"), $("statusOther"), $("statusOtherWrap"), s.status);
       $("pen").value = s.pen || "";
       $("name").value = s.name || "";
+      $("gender").value = s.gender || "";
+      $("dob").value = s.dob || "";
       setSelVal($("desig"), $("desigOther"), $("desigOtherWrap"), s.designation);
       $("alsoTeaches").checked = !!s.alsoTeaches;
       refreshSubjectOptions();
@@ -414,6 +462,10 @@ function wireStaffForm(prefix, isSchool, courses) {
       $("dojService").value = s.dojService || "";
       $("dojVhse").value = s.dojVhse || "";
       $("doj").value = s.dateOfJoining || "";
+      $("sameAsService").checked = false;
+      $("sameAsVhse").checked = false;
+      $("dojVhse").disabled = false;
+      $("doj").disabled = false;
       $("retDate").value = s.retirementDate || "";
 
       const sep = (s.specialRoles || "").includes("|") ? "|" : ",";
@@ -430,12 +482,15 @@ function wireStaffForm(prefix, isSchool, courses) {
       ["status", "desig", "subject"].forEach(k => {
         $(k).value = ""; $(k + "Other").value = ""; $(k + "OtherWrap").classList.remove("show");
       });
-      $("pen").value = ""; $("name").value = ""; $("alsoTeaches").checked = false;
+      $("pen").value = ""; $("name").value = ""; $("gender").value = ""; $("dob").value = "";
+      $("alsoTeaches").checked = false;
       if (!(category === "Teaching Staff" && state.stickyCourse)) $("course").value = "";
       $("courseOther").value = ""; $("courseOtherWrap").classList.remove("show");
       $("mob1").value = ""; $("mob2").value = ""; $("prefPanel").classList.remove("show");
       $("email").value = ""; $("blood").value = ""; $("bloodDonate").value = "";
       $("dojService").value = ""; $("dojVhse").value = ""; $("doj").value = ""; $("retDate").value = "";
+      $("sameAsService").checked = false; $("sameAsVhse").checked = false;
+      $("dojVhse").disabled = false; $("doj").disabled = false;
       document.querySelectorAll(`input[name="${prefix}_role"]`).forEach(cb => cb.checked = false);
       $("otherRoleInput").value = "";
       customRoles = [];
@@ -784,6 +839,7 @@ function handlePreviewSelfEntry() {
     <p style="margin-bottom:10px;">Check your details carefully before submitting:</p>
     <table class="summary-table">
       <tr><th>Name &amp; PEN</th><td><strong>${escapeHtml(s.name)}</strong> (${escapeHtml(s.pen || "Guest / N/A")})</td></tr>
+      <tr><th>Gender &amp; DOB</th><td>${escapeHtml(s.gender || "—")} | DOB: ${escapeHtml(s.dob || "—")}</td></tr>
       <tr><th>Category &amp; Status</th><td>${escapeHtml(s.category)} — ${escapeHtml(s.status)}</td></tr>
       <tr><th>Designation</th><td>${escapeHtml(s.designation)}${s.subject ? `<br/>Subject: ${escapeHtml(s.subject)} (${escapeHtml(s.course)})` : ""}</td></tr>
       <tr><th>Primary Mobile</th><td>${escapeHtml(s.primaryMobile)}</td></tr>
@@ -853,6 +909,15 @@ async function submitSelfEntry(confirmOverwrite = false, validatedData = null) {
     document.getElementById("chkSelfVerify").checked = false;
     document.getElementById("selfFormBody").style.display = "none";
     document.getElementById("selfSuccessMsg").textContent = json.message;
+
+    document.getElementById("journeyPromptBox").style.display = "block";
+    document.getElementById("journeyCardBox").style.display = "none";
+    document.getElementById("showJourneyBtn").onclick = () => {
+      document.getElementById("journeyPromptBox").style.display = "none";
+      document.getElementById("journeyCardBox").style.display = "block";
+      renderJourneySummary(state.selfInst, data);
+    };
+
     document.getElementById("selfSuccessBox").style.display = "block";
   } catch (err) {
     showAlert("staffAlert", "Error: " + err.message);
@@ -897,6 +962,7 @@ function buildSelfPrintout(inst, s, timestamp) {
     </div>
     <table class="print-table">
       <tr><th>Staff Name</th><td><strong>${escapeHtml(s.name)}</strong></td><th>PEN</th><td>${escapeHtml(s.pen || "Guest / N/A")}</td></tr>
+      <tr><th>Gender</th><td>${escapeHtml(s.gender || "—")}</td><th>Date of Birth</th><td>${escapeHtml(s.dob || "—")}</td></tr>
       <tr><th>Category</th><td>${escapeHtml(s.category)}</td><th>Employment Status</th><td>${escapeHtml(s.status)}</td></tr>
       <tr><th>Designation</th><td>${escapeHtml(s.designation)}</td><th>Subject / Course</th><td>${s.subject ? escapeHtml(s.subject + " (" + s.course + ")") : "—"}</td></tr>
       <tr><th>Primary Mobile</th><td>${escapeHtml(s.primaryMobile)}</td><th>Alternate Mobile</th><td>${escapeHtml(s.alternateMobile || "—")}</td></tr>
@@ -974,4 +1040,94 @@ function buildEvidencePrintout(meta, submittedBy) {
       </div>
     </div>
   `;
+}
+
+// =========================================================================
+// FEEL-GOOD LIFE & SERVICE JOURNEY SUMMARY (Pure JS, Live Ticking Counter)
+// =========================================================================
+let journeyTickerId = null;
+
+function formatTenure(isoDate) {
+  if (!isoDate) return "";
+  const start = new Date(isoDate + "T00:00:00");
+  const now = new Date();
+  if (isNaN(start.getTime()) || start > now) return "";
+
+  let years = now.getFullYear() - start.getFullYear();
+  let months = now.getMonth() - start.getMonth();
+  if (now.getDate() < start.getDate()) months--;
+  if (months < 0) { years--; months += 12; }
+
+  const parts = [];
+  if (years > 0) parts.push(`${years} year${years > 1 ? "s" : ""}`);
+  if (months > 0) parts.push(`${months} month${months > 1 ? "s" : ""}`);
+  return parts.length ? parts.join(" and ") : "less than a month";
+}
+
+function renderJourneySummary(inst, s) {
+  if (journeyTickerId) clearInterval(journeyTickerId);
+
+  const dobDate = s.dob ? new Date(s.dob + "T00:00:00") : null;
+  const tickerEl = document.getElementById("liveLivedCounter");
+
+  function updateTicker() {
+    if (!dobDate || isNaN(dobDate.getTime())) {
+      tickerEl.innerHTML = "";
+      return;
+    }
+    const diffSec = Math.max(0, Math.floor((Date.now() - dobDate.getTime()) / 1000));
+    const days = Math.floor(diffSec / 86400);
+    const hours = Math.floor((diffSec % 86400) / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+
+    tickerEl.innerHTML = `
+      <span class="ticker-pill">${days.toLocaleString()} Days</span>
+      <span class="ticker-pill">${hours} Hrs</span>
+      <span class="ticker-pill">${mins} Mins</span>
+      <span class="ticker-pill">${secs} Secs Lived</span>
+    `;
+  }
+
+  updateTicker();
+  journeyTickerId = setInterval(updateTicker, 1000);
+
+  const lines = [];
+  lines.push(`Hello <strong>${escapeHtml(s.name)}</strong> — thank you for taking a moment to keep your official record up to date!`);
+
+  const roleText = s.subject
+    ? `${escapeHtml(s.designation)} (${escapeHtml(s.subject)})`
+    : escapeHtml(s.designation);
+  lines.push(`As ${roleText} at <strong>${escapeHtml(inst.name)}</strong>, your everyday work helps shape students' futures and keeps the institution running smoothly.`);
+
+  const svcTenure = formatTenure(s.dojService);
+  const vhseTenure = formatTenure(s.dojVhse);
+  const instTenure = formatTenure(s.dateOfJoining);
+
+  if (svcTenure) {
+    let tLine = `You have dedicated <strong>${svcTenure}</strong> to Government service`;
+    if (vhseTenure && s.dojVhse !== s.dojService) tLine += `, including <strong>${vhseTenure}</strong> in the VHSE wing`;
+    if (instTenure) tLine += `, and <strong>${instTenure}</strong> at this institution`;
+    lines.push(tLine + ".");
+  }
+
+  if (s.specialRoles) {
+    lines.push(`Beyond your primary duties, taking on responsibilities like <strong>${escapeHtml(s.specialRoles.replace(/\s*\|\s*/g, ", "))}</strong> shows real commitment to your team.`);
+  }
+
+  if (s.bloodDonate === "Yes") {
+    lines.push(`A special word of appreciation for your willingness to donate blood (${escapeHtml(s.bloodGroup)}) — that generosity can literally save lives.`);
+  }
+
+  lines.push(`Every milestone behind you has built the experience you bring to work today, and the best chapters are still ahead. Wishing you continued health, joy, and fulfillment!`);
+
+  const html = lines.map(l => `<p style="margin-bottom:6px;">${l}</p>`).join("");
+  document.getElementById("journeyText").innerHTML = html;
+
+  document.getElementById("copyJourneyBtn").onclick = () => {
+    const plain = document.getElementById("journeyText").innerText;
+    navigator.clipboard.writeText(plain);
+    document.getElementById("copyJourneyBtn").textContent = "Copied!";
+    setTimeout(() => { document.getElementById("copyJourneyBtn").textContent = "Copy Snapshot"; }, 2000);
+  };
 }
