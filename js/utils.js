@@ -188,3 +188,30 @@ function closeSummaryModal() {
   document.getElementById("summaryModal").classList.remove("open");
   modalConfirmHandler = null;
 }
+
+// =========================================================================
+// INSTANT INLINE FIELD VALIDATION HELPERS
+// =========================================================================
+function setFieldFeedback(inputEl, message, type = "error") {
+  if (!inputEl) return;
+  const field = inputEl.closest(".field") || inputEl.parentElement;
+  let fb = field.querySelector(".field-feedback");
+  if (!message) {
+    inputEl.classList.remove("input-invalid", "input-warn");
+    if (fb) fb.remove();
+    return;
+  }
+  inputEl.classList.toggle("input-invalid", type === "error");
+  inputEl.classList.toggle("input-warn", type === "warn");
+  if (!fb) {
+    fb = document.createElement("div");
+    fb.className = "field-feedback";
+    field.appendChild(fb);
+  }
+  fb.className = `field-feedback ${type}`;
+  fb.textContent = message;
+}
+
+function clearFieldFeedback(inputEl) {
+  setFieldFeedback(inputEl, "");
+}
