@@ -354,7 +354,23 @@
     <div id="selfSuccessBox" class="share-box" style="display:none; margin-top:0; margin-bottom:16px;">
       <strong>Submission Successful!</strong>
       <p id="selfSuccessMsg" style="font-size:0.85rem; margin:6px 0 12px;"></p>
-      <div class="actions-bar" style="margin-top:8px;">
+      <div id="journeyPromptBox" class="journey-prompt">
+        <span>Want to see a quick 5-line snapshot of your life &amp; service journey so far?</span>
+        <div style="margin-top:8px;">
+          <button type="button" class="btn btn-teal btn-sm" id="showJourneyBtn">Yes, Show My Snapshot</button>
+        </div>
+      </div>
+
+      <div id="journeyCardBox" class="journey-card" style="display:none;">
+        <strong style="color:var(--primary); font-size:0.95rem;">Your Service &amp; Life Snapshot</strong>
+        <div class="live-ticker" id="liveLivedCounter"></div>
+        <div id="journeyText"></div>
+        <div style="margin-top:10px;">
+          <button type="button" class="btn btn-outline btn-sm" id="copyJourneyBtn">Copy Snapshot</button>
+        </div>
+      </div>
+
+      <div class="actions-bar" style="margin-top:12px;">
         <button type="button" class="btn btn-primary" onclick="window.print()" style="flex:1;">Print / Save My Copy</button>
         <button type="button" class="btn btn-secondary" id="selfSubmitAnotherBtn">Submit Another</button>
       </div>
