@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VHSE Contacts — Official Directory System</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<div id="adminPage" class="admin-container no-print">
+  <header class="app-header">
+    <div>
+      <h1>VHSE Contacts — Admin Portal</h1>
+      <p>Official Institution Setup, Staff Review &amp; Custody Lock</p>
+    </div>
+    <div id="activeInstBadge" style="font-size:0.84rem; font-weight:600; background:rgba(255,255,255,0.16); padding:6px 12px; border-radius:6px; display:none;"></div>
+  </header>
+
+  <div class="resume-bar">
+    <span><strong>Already set up your institution?</strong> Load saved details &amp; staff entries:</span>
+    <div class="resume-inputs">
+      <input type="text" id="resumeCode" placeholder="Code (e.g. 901001)" />
+      <input type="password" id="resumePin" inputmode="numeric" maxlength="4" placeholder="4-Digit PIN" />
+      <button type="button" class="btn btn-primary btn-sm" id="resumeBtn">Load Institution</button>
+    </div>
+  </div>
+
+  <div class="admin-tabs">
+    <button type="button" class="admin-tab active" data-tab="setup">1. Institution Setup</button>
+    <button type="button" class="admin-tab" data-tab="review">
+      2. Staff Entries &amp; Review <span class="tab-badge" id="staffCountBadge">0</span>
+    </button>
+  </div>
+
+  <div class="card">
+    <div id="adminAlert" class="banner"></div>
+
+    <!-- ADMIN TAB 1: INSTITUTION SETUP -->
+    <div id="tab-setup" class="tab-pane active">
+      <h2>Institution Profile &amp; Official Details</h2>
+      <p class="desc">Fill or verify institution records from broadest to most specific. Existing records can be fetched by School Code for quick reverification.</p>
+
+      <h3>1. Jurisdiction, Treasury &amp; Postal Details</h3>
+      <div class="grid-3">
+        <div class="field">
+          <label for="instType">Institution Type <span class="req">*</span></label>
+          <select id="instType">
+            <option value="School">School</option>
+            <option value="Regional Office">Regional Office</option>
+            <option value="Directorate">Directorate</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="district">District <span class="req">*</span></label>
+          <select id="district"></select>
+        </div>
+
+        <div class="field">
+          <label for="taluk">Taluk <span class="req">*</span></label>
+          <select id="taluk"></select>
+        </div>
+
+        <div class="field">
+          <label for="localBodyType">Local Body Type <span class="req">*</span></label>
+          <select id="localBodyType">
+            <option value="">-- Select --</option>
+            <option value="Grama Panchayat">Grama Panchayat</option>
+            <option value="Municipality">Municipality</option>
+            <option value="Municipal Corporation">Municipal Corporation</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="localBodyName">Local Body Name <span class="req">*</span></label>
+          <input type="text" id="localBodyName" class="title-case" placeholder="e.g., Neyyattinkara" />
+          <span class="hint">Map auto-zooms here when entered.</span>
+        </div>
+
+        <div class="field">
+          <label for="treasury">Treasury</label>
+          <select id="treasury" data-other="treasuryOtherWrap"></select>
+          <div class="other-wrap" id="treasuryOtherWrap">
+            <input type="text" id="treasuryOther" class="title-case" placeholder="Enter Sub-Treasury Name" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="pin">PIN Code <span class="req">*</span></label>
+          <input type="text" id="pin" inputmode="numeric" maxlength="6" placeholder="6-digit Kerala PIN (67–69xxxx)" />
+          <span class="hint" id="pinStatusHint">Auto-loads Post Offices on 6 digits.</span>
+        </div>
+
+        <div class="field span-2">
+          <label for="postOffice">Post Office <span class="req">*</span></label>
+          <select id="postOffice" data-other="postOfficeOtherWrap">
+            <option value="">-- Enter 6-digit PIN first --</option>
+          </select>
+          <div class="other-wrap" id="postOfficeOtherWrap">
+            <input type="text" id="postOfficeOther" class="title-case" placeholder="Enter Post Office Name" />
+          </div>
+        </div>
+      </div>
+
+      <h3>2. Institution Codes, Name &amp; Contact Details</h3>
+      <div class="grid-3">
+        <div class="field" id="wrapSchoolCode">
+          <label for="schoolCode">School Code <span class="req">*</span></label>
+          <div class="inline-action-row">
+            <input type="text" id="schoolCode" inputmode="numeric" maxlength="6" placeholder="e.g., 901001" />
+            <button type="button" class="btn btn-outline btn-sm" id="fetchMasterBtn" title="Pre-fill existing official record">Fetch</button>
+          </div>
+          <span class="hint">6 digits starting with 9.</span>
+        </div>
+
+        <div class="field" id="wrapUdise">
+          <label for="udiseCode">UDISE+ Code (Optional)</label>
+          <input type="text" id="udiseCode" inputmode="numeric" maxlength="11" placeholder="11 digits (32xxxxxxxxx)" />
+        </div>
+
+        <div class="field">
+          <label for="ddoCode">DDO Code (Optional)</label>
+          <input type="text" id="ddoCode" inputmode="numeric" maxlength="10" placeholder="10-digit numeric DDO code" />
+        </div>
+
+        <div class="field" id="wrapSchoolCategory">
+          <label for="schoolCategory">School Category <span class="req">*</span></label>
+          <select id="schoolCategory" data-other="schoolCategoryOtherWrap"></select>
+          <div class="other-wrap" id="schoolCategoryOtherWrap">
+            <input type="text" id="schoolCategoryOther" class="title-case" placeholder="Specify Category" />
+          </div>
+        </div>
+
+        <div class="field" id="wrapSchoolGender">
+          <label for="schoolGender">School Gender <span class="req">*</span></label>
+          <select id="schoolGender">
+            <option value="">-- Select --</option>
+            <option value="Co-Education">Co-Education</option>
+            <option value="Boys">Boys</option>
+            <option value="Girls">Girls</option>
+          </select>
+        </div>
+
+        <div class="field span-2">
+          <label for="instName" id="lblInstName">Official School Name <span class="req">*</span></label>
+          <input type="text" id="instName" class="title-case" placeholder="e.g., GVHSS Neyyattinkara" />
+        </div>
+
+        <div class="field">
+          <label for="placeNameMl">Place Name (Malayalam) / സ്ഥലത്തിന്റെ പേര് <span class="req">*</span></label>
+          <input type="text" id="placeNameMl" lang="ml" placeholder="ഉദാ: നെയ്യാറ്റിൻകര" />
+          <span class="hint">Type in Malayalam Unicode only.</span>
+        </div>
+
+        <div class="field span-2">
+          <label for="address1">Address Line 1 <span class="req">*</span></label>
+          <input type="text" id="address1" class="title-case" placeholder="Building / Road / Locality" />
+        </div>
+
+        <div class="field">
+          <label for="address2">Address Line 2 (Optional)</label>
+          <input type="text" id="address2" class="title-case" placeholder="Landmark / Town" />
+        </div>
+
+        <div class="field">
+          <label for="primaryPhone" id="lblPrimaryPhone">School Phone (Primary) <span class="req">*</span></label>
+          <input type="tel" id="primaryPhone" placeholder="0471-2345678 or 9847012345" />
+        </div>
+
+        <div class="field">
+          <label for="alternatePhone">Alternate Phone (Optional)</label>
+          <input type="tel" id="alternatePhone" placeholder="Optional landline or mobile" />
+        </div>
+
+        <div class="field">
+          <label for="instEmail" id="lblInstEmail">School Email <span class="req">*</span></label>
+          <input type="email" id="instEmail" placeholder="office@example.com" />
+        </div>
+
+        <div class="field">
+          <label for="reviewPin">Set 4-Digit Review PIN <span class="req">*</span></label>
+          <input type="password" id="reviewPin" inputmode="numeric" maxlength="4" placeholder="e.g., 4829" />
+          <span class="hint">Required to resume &amp; lock staff entries.</span>
+        </div>
+      </div>
+
+      <!-- SATELLITE LOCATION PICKER -->
+      <h3>3. Main Entrance Gate Location Coordinates <span style="color:var(--danger);">*</span></h3>
+      <div class="map-instruction">
+        <strong>Important:</strong> Zoom in on the satellite map and click/drag the pin directly onto the <strong>MAIN ENTRANCE GATE where visitors enter from the road</strong> — NOT on the office building inside the compound.
+      </div>
+      <div id="gateMap"></div>
+
+      <div class="grid-3">
+        <div class="field span-2">
+          <label for="pasteCoords">Shortcut: Paste Coordinates or Full Google Maps URL</label>
+          <input type="text" id="pasteCoords" placeholder="Paste e.g. 8.400412, 77.087234 or full google.com/maps/... URL" />
+        </div>
+        <div class="field" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-secondary" id="gpsBtn">Use Device GPS</button>
+        </div>
+
+        <div class="field">
+          <label for="latInput">Latitude <span class="req">*</span></label>
+          <input type="text" id="latInput" placeholder="8.xxxxxx" />
+        </div>
+        <div class="field">
+          <label for="lngInput">Longitude <span class="req">*</span></label>
+          <input type="text" id="lngInput" placeholder="76.xxxxxx" />
+        </div>
+        <div class="field" style="justify-content:flex-end;">
+          <a id="verifyMapsLink" href="#" target="_blank" class="btn btn-outline" style="text-decoration:none; pointer-events:none; opacity:0.5;">Verify in Google Maps ↗</a>
+        </div>
+
+        <div class="field full">
+          <label for="campusNote">Entrance / Campus Direction Note (Optional)</label>
+          <input type="text" id="campusNote" placeholder="e.g., Enter via East Gate opposite Post Office; VHSE block is at the far left corner" />
+        </div>
+      </div>
+
+      <!-- COURSES SECTION (School only) -->
+      <div id="setupCoursesBlock">
+        <h3>4. Courses Offered &amp; Batches <span style="color:var(--danger);">*</span></h3>
+        <div class="box">
+          <div class="grid-3" style="align-items:end;">
+            <div class="field span-2">
+              <label for="courseSelect">Select Course</label>
+              <select id="courseSelect" data-other="courseOtherWrap"></select>
+              <div class="other-wrap" id="courseOtherWrap">
+                <input type="text" id="courseOther" class="title-case" placeholder="Enter Course Name Manually" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="courseBatches">No. of Batches</label>
+              <div style="display:flex; gap:8px;">
+                <select id="courseBatches" style="width:90px;">
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                </select>
+                <button type="button" class="btn btn-teal" id="addCourseBtn" style="flex:1;">+ Add</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="setupCourseList"></div>
+      </div>
+
+      <div class="check-row">
+        <input type="checkbox" id="chkSetupVerify" />
+        <label for="chkSetupVerify" style="font-weight:500;">I have cross-checked the Institution Details, Entrance Gate Location, and Courses against official records.</label>
+      </div>
+
+      <div class="actions-bar">
+        <button type="button" class="btn btn-primary" id="saveSetupBtn" disabled>Preview Report &amp; Save Setup</button>
+      </div>
+
+      <div id="setupSuccessBox" class="share-box" style="display:none;">
+        <strong>Institution Setup Saved!</strong>
+        <p style="font-size:0.85rem; margin-top:4px;">Share this link in your staff WhatsApp group:</p>
+        <div class="link-display" id="staffShareLink"></div>
+        <div class="actions-bar" style="margin-top:10px;">
+          <button type="button" class="btn btn-wa" id="waShareBtn">Share on WhatsApp</button>
+          <button type="button" class="btn btn-secondary" id="copyStaffLinkBtn">Copy Link</button>
+          <button type="button" class="btn btn-outline" id="printSetupCopyBtn">Print / Save Setup Copy</button>
+          <button type="button" class="btn btn-primary" id="switchToReviewBtn">Go to Staff Entries &amp; Review →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN TAB 2: STAFF ENTRIES & REVIEW -->
+    <div id="tab-review" class="tab-pane">
+      <div id="reviewNotLoadedMsg" class="empty-state">
+        Save your Institution Setup in Tab 1 (or use the <strong>Load Institution</strong> bar at the top) to view and review staff entries.
+      </div>
+      <div id="reviewWorkspace" style="display:none;">
+        <div class="review-toolbar">
+          <div class="filter-pills" id="filterPills">
+            <button type="button" class="pill active" data-filter="all">All</button>
+            <button type="button" class="pill" data-filter="pending">Pending</button>
+            <button type="button" class="pill" data-filter="approved">Approved</button>
+            <button type="button" class="pill" data-filter="admin">Admin</button>
+            <button type="button" class="pill" data-filter="teaching">Teaching</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="refreshStaffBtn">↻ Refresh Entries</button>
+            <button type="button" class="btn btn-teal btn-sm" id="toggleManualAddBtn">+ Add Staff Manually</button>
+          </div>
+        </div>
+
+        <div id="manualAddBox" class="box" style="display:none; border-color:#93c5fd; background:#eff6ff;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong>Add Staff Member Manually</strong>
+            <button type="button" class="btn btn-secondary btn-sm" id="closeManualAddBtn">Close</button>
+          </div>
+          <div id="manualStaffFormContainer"></div>
+          <div class="actions-bar" style="margin-top:12px;">
+            <button type="button" class="btn btn-teal" id="saveManualStaffBtn">+ Add to Approved List</button>
+          </div>
+        </div>
+
+        <div id="staffFeedContainer"></div>
+
+        <h3>Official Submission &amp; Custody Lock</h3>
+        <div class="box">
+          <div id="approvalProgress" style="font-size:0.88rem; font-weight:700; margin-bottom:12px; color:var(--warn);"></div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="subName">Name of Person Submitting <span class="req">*</span></label>
+              <input type="text" id="subName" class="title-case name-only" placeholder="e.g., R. K. Nair" />
+            </div>
+            <div class="field">
+              <label for="subDesig">Designation <span class="req">*</span></label>
+              <input type="text" id="subDesig" class="title-case" placeholder="e.g., Principal / Senior Clerk" />
+            </div>
+          </div>
+          <div class="check-row">
+            <input type="checkbox" id="chkFinalDeclaration" />
+            <label for="chkFinalDeclaration" style="font-weight:500;">I certify that all institution details and approved staff records are verified against official records and ready to be locked into VHSE Contacts.</label>
+          </div>
+          <div id="pendingCertWarn" class="pending-warn-box">
+            <span id="pendingCertWarnText"></span>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="jumpPendingBtn">Jump to Pending Entries ↑</button>
+          </div>
+          <div class="actions-bar">
+            <button type="button" class="btn btn-primary" id="finalLockBtn" disabled>Preview Final Report &amp; Lock Official Record</button>
+          </div>
+        </div>
+
+        <div id="lockSuccessBox" class="share-box" style="display:none;">
+          <strong>Official Record Locked Successfully!</strong>
+          <p id="lockSuccessMeta" style="font-size:0.86rem; margin:6px 0;"></p>
+          <div class="custody-notice">
+            <strong>Office Custody Instruction:</strong> Please print a copy of this official submission report, get it signed and sealed by the Principal / Head of Office, and keep it safely in the office file.
+          </div>
+          <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save Final Official Custody Copy (A4 PDF)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 2: STAFF SELF-ENTRY STANDALONE PAGE -->
+<div id="staffPage" class="staff-container no-print" style="display:none;">
+  <div class="staff-header">
+    <h1 id="selfInstTitle">Loading Institution...</h1>
+    <div class="inst-meta" id="selfInstMeta">VHSE Contacts — Staff Self-Entry</div>
+  </div>
+  <div class="staff-body">
+    <div id="staffAlert" class="banner"></div>
+    <div id="selfSuccessBox" class="share-box" style="display:none; margin-top:0; margin-bottom:16px;">
+      <strong>Submission Successful!</strong>
+      <p id="selfSuccessMsg" style="font-size:0.85rem; margin:6px 0 12px;"></p>
+      <div class="actions-bar" style="margin-top:8px;">
+        <button type="button" class="btn btn-primary" onclick="window.print()" style="flex:1;">Print / Save My Copy</button>
+        <button type="button" class="btn btn-secondary" id="selfSubmitAnotherBtn">Submit Another</button>
+      </div>
+    </div>
+    <div id="selfFormBody" style="display:none;">
+      <p class="desc" style="margin-bottom:14px;">Enter your official contact details accurately. Your entry will be reviewed by the Principal / Head of Office.</p>
+      <div id="selfStaffFormContainer"></div>
+      <div class="check-row">
+        <input type="checkbox" id="chkSelfVerify" />
+        <label for="chkSelfVerify" style="font-weight:500;">I confirm that my personal and official contact details entered above are accurate.</label>
+      </div>
+      <div id="overwriteBox" class="overwrite-box">
+        <strong style="color:#92400e;">Existing Record Found</strong>
+        <p id="overwriteMsg" style="font-size:0.86rem; margin:6px 0 12px;"></p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="confirmOverwriteBtn" style="flex:1;">Yes, Overwrite Previous Entry</button>
+          <button type="button" class="btn btn-secondary" id="cancelOverwriteBtn">Cancel</button>
+        </div>
+      </div>
+      <div class="actions-bar">
+        <button type="button" class="btn btn-primary" id="submitSelfBtn" style="width:100%;" disabled>Preview Summary &amp; Submit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PRE-SUBMISSION SUMMARY MODAL -->
+<div id="summaryModal" class="modal-backdrop no-print">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="summaryModalTitle">Review Summary Before Submitting</h3>
+      <button type="button" id="summaryCloseX" style="background:none; border:none; color:#fff; font-size:1.3rem; cursor:pointer;">&times;</button>
+    </div>
+    <div class="modal-body" id="summaryModalBody"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" id="summaryCancelBtn">← Back to Edit</button>
+      <button type="button" class="btn btn-primary" id="summaryConfirmBtn">Confirm &amp; Submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- A4 CUSTODY PRINTOUT -->
+<div id="printReceipt"></div>
+
+<!-- MODULAR SCRIPTS -->
+<script src="js/data-kerala.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/setup-form.js"></script>
+<script src="js/staff-review.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
