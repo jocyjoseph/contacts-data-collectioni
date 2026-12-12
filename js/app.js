@@ -45,6 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("instType").addEventListener("change", updateSetupUIByType);
   document.getElementById("district").addEventListener("change", handleDistrictChange);
   document.getElementById("taluk").addEventListener("change", updateTreasuryDropdown);
+  document.getElementById("localBodyType").addEventListener("change", updateLocalBodySuggestions);
   document.getElementById("localBodyName").addEventListener("blur", handleLocalBodyZoom);
   document.getElementById("pin").addEventListener("input", e => {
     e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
