@@ -535,8 +535,8 @@ async function loadExistingInstitution(code, pin, switchToReview = true) {
     document.getElementById("taluk").value = d.taluk || "";
     updateTreasuryDropdown();
     document.getElementById("localBodyType").value = d.localBodyType || "";
-    updateLocalBodySuggestions();
-    document.getElementById("localBodyName").value = d.localBodyName || "";
+    updateLocalBodyDropdown();
+    setSelVal(document.getElementById("localBodyName"), document.getElementById("localBodyOther"), document.getElementById("localBodyOtherWrap"), d.localBodyName || "");
     setSelVal(document.getElementById("treasury"), document.getElementById("treasuryOther"), document.getElementById("treasuryOtherWrap"), d.treasury || d.subTreasury || "");
     document.getElementById("pin").value = d.pin || "";
     await handlePinInput();
