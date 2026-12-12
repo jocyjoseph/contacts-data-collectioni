@@ -1,157 +1,110 @@
 // =========================================================================
-// js/app.js — Application Bootstrap & Event Wiring
+// js/data-kerala.js — Authentic Kerala Reference Data & App Config
 // =========================================================================
 
-document.addEventListener("DOMContentLoaded", () => {
-  // Modal wiring
-  document.getElementById("summaryCloseX").addEventListener("click", closeSummaryModal);
-  document.getElementById("summaryCancelBtn").addEventListener("click", closeSummaryModal);
-  document.getElementById("summaryConfirmBtn").addEventListener("click", () => {
-    if (typeof modalConfirmHandler === "function") modalConfirmHandler();
-  });
+const CONFIG = {
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbxGViUvcNVYW98rpXpOinXFUZtub4eTpS9zJNQd-vH3MYn7GAtzQ7865Dn2VJqxiCKhJQ/exec",
 
-  // Staff Self-Entry Route
-  const params = new URLSearchParams(window.location.search);
-  if (params.get("mode") === "staff" && params.get("code")) {
-    state.isStaffMode = true;
-    initStaffSelfEntryPage(params.get("code").trim().toUpperCase());
+  DISTRICTS: [
+    { name: "Thiruvananthapuram", lat: 8.5241, lng: 76.9366, ro: "Regional Office, Kollam", roCode: "RO-KLM" },
+    { name: "Kollam", lat: 8.8932, lng: 76.6141, ro: "Regional Office, Kollam", roCode: "RO-KLM" },
+    { name: "Pathanamthitta", lat: 9.2648, lng: 76.7870, ro: "Regional Office, Chengannur", roCode: "RO-CGNR" },
+    { name: "Alappuzha", lat: 9.4981, lng: 76.3388, ro: "Regional Office, Chengannur", roCode: "RO-CGNR" },
+    { name: "Kottayam", lat: 9.5916, lng: 76.5222, ro: "Regional Office, Chengannur", roCode: "RO-CGNR" },
+    { name: "Idukki", lat: 9.8498, lng: 76.9809, ro: "Regional Office, Ernakulam", roCode: "RO-EKM" },
+    { name: "Ernakulam", lat: 9.9816, lng: 76.2999, ro: "Regional Office, Ernakulam", roCode: "RO-EKM" },
+    { name: "Thrissur", lat: 10.5276, lng: 76.2144, ro: "Regional Office, Thrissur", roCode: "RO-TSR" },
+    { name: "Palakkad", lat: 10.7867, lng: 76.6548, ro: "Regional Office, Thrissur", roCode: "RO-TSR" },
+    { name: "Malappuram", lat: 11.0510, lng: 76.0711, ro: "Regional Office, Kuttippuram", roCode: "RO-KTPM" },
+    { name: "Kozhikode", lat: 11.2588, lng: 75.7804, ro: "Regional Office, Kozhikode", roCode: "RO-KKD" },
+    { name: "Wayanad", lat: 11.6854, lng: 76.1320, ro: "Regional Office, Kozhikode", roCode: "RO-KKD" },
+    { name: "Kannur", lat: 11.8745, lng: 75.3704, ro: "Regional Office, Payyannur", roCode: "RO-PYNR" },
+    { name: "Kasaragod", lat: 12.4996, lng: 74.9869, ro: "Regional Office, Payyannur", roCode: "RO-PYNR" }
+  ],
 
-    document.getElementById("chkSelfVerify").addEventListener("change", e => {
-      document.getElementById("submitSelfBtn").disabled = !e.target.checked;
-    });
-    document.getElementById("submitSelfBtn").addEventListener("click", handlePreviewSelfEntry);
-    document.getElementById("confirmOverwriteBtn").addEventListener("click", () => submitSelfEntry(true));
-    document.getElementById("cancelOverwriteBtn").addEventListener("click", () => {
-      document.getElementById("overwriteBox").classList.remove("show");
-    });
-    document.getElementById("selfSubmitAnotherBtn").addEventListener("click", () => {
-      document.getElementById("selfSuccessBox").style.display = "none";
-      document.getElementById("selfFormBody").style.display = "block";
-      document.getElementById("submitSelfBtn").disabled = true;
-    });
-    return;
-  }
+  // Districts that host a VHSE Regional Office (shown when Institution Type = Regional Office)
+  RO_DISTRICTS: ["Kollam", "Alappuzha", "Ernakulam", "Thrissur", "Malappuram", "Kozhikode", "Kannur"],
 
-  // Admin Page Initialization
-  populateSelect(document.getElementById("schoolCategory"), CONFIG.SCHOOL_CATEGORIES, true, "-- Select Category --");
-  populateSelect(document.getElementById("courseSelect"), CONFIG.COURSES, true, "-- Select Course --");
+  // Complete 78 Taluks of Kerala
+  TALUKS_BY_DISTRICT: {
+    "Thiruvananthapuram": ["Thiruvananthapuram", "Neyyattinkara", "Kattakada", "Nedumangad", "Chirayinkeezhu", "Varkala"],
+    "Kollam": ["Kollam", "Karunagappally", "Kunnathur", "Kottarakkara", "Punalur", "Pathanapuram"],
+    "Pathanamthitta": ["Adoor", "Konni", "Kozhencherry", "Ranni", "Mallappally", "Thiruvalla"],
+    "Alappuzha": ["Ambalappuzha", "Cherthala", "Karthikappally", "Kuttanad", "Mavelikkara", "Chengannur"],
+    "Kottayam": ["Kottayam", "Changanassery", "Vaikom", "Meenachil", "Kanjirappally"],
+    "Idukki": ["Thodupuzha", "Devikulam", "Udumbanchola", "Peerumade", "Idukki"],
+    "Ernakulam": ["Kanayannur", "Kochi", "Aluva", "Paravur", "Kunnathunad", "Muvattupuzha", "Kothamangalam"],
+    "Thrissur": ["Thrissur", "Chavakkad", "Kodungallur", "Mukundapuram", "Chalakudy", "Thalapilly", "Kunnamkulam"],
+    "Palakkad": ["Palakkad", "Alathur", "Chittur", "Ottapalam", "Pattambi", "Mannarkkad", "Attappady"],
+    "Malappuram": ["Eranad", "Nilambur", "Perinthalmanna", "Tirur", "Tirurangadi", "Ponnani", "Kondotty"],
+    "Kozhikode": ["Kozhikode", "Vadakara", "Koyilandy", "Thamarassery"],
+    "Wayanad": ["Mananthavady", "Sulthan Bathery", "Vythiri"],
+    "Kannur": ["Kannur", "Thalassery", "Taliparamba", "Iritty", "Payyannur"],
+    "Kasaragod": ["Kasaragod", "Hosdurg", "Vellarikundu", "Manjeshwaram"]
+  },
 
-  initGateMap();
-  updateSetupUIByType();
-  renderSetupCourses();
+  // All 23 District Treasuries in Kerala (always shown in the District Treasury optgroup)
+  DISTRICT_TREASURIES_BY_DISTRICT: {
+    "Thiruvananthapuram": ["District Treasury, Thiruvananthapuram", "District Treasury, Nedumangad", "District Treasury, Attingal"],
+    "Kollam": ["District Treasury, Kollam", "District Treasury, Kottarakkara"],
+    "Pathanamthitta": ["District Treasury, Pathanamthitta"],
+    "Alappuzha": ["District Treasury, Alappuzha", "District Treasury, Chengannur"],
+    "Kottayam": ["District Treasury, Kottayam", "District Treasury, Pala"],
+    "Idukki": ["District Treasury, Painavu (Idukki)", "District Treasury, Thodupuzha"],
+    "Ernakulam": ["District Treasury, Ernakulam", "District Treasury, Muvattupuzha", "District Treasury, Mattancherry"],
+    "Thrissur": ["District Treasury, Thrissur", "District Treasury, Irinjalakuda"],
+    "Palakkad": ["District Treasury, Palakkad", "District Treasury, Ottapalam"],
+    "Malappuram": ["District Treasury, Malappuram", "District Treasury, Tirur"],
+    "Kozhikode": ["District Treasury, Kozhikode"],
+    "Wayanad": ["District Treasury, Kalpetta (Wayanad)"],
+    "Kannur": ["District Treasury, Kannur", "District Treasury, Thalassery"],
+    "Kasaragod": ["District Treasury, Kasaragod"]
+  },
 
-  // Tabs & Cascading Jurisdiction Listeners
-  document.querySelectorAll(".admin-tab").forEach(t => t.addEventListener("click", () => switchAdminTab(t.dataset.tab)));
-  document.getElementById("instType").addEventListener("change", updateSetupUIByType);
-  document.getElementById("district").addEventListener("change", handleDistrictChange);
-  document.getElementById("taluk").addEventListener("change", updateTreasuryDropdown);
-  document.getElementById("localBodyName").addEventListener("blur", handleLocalBodyZoom);
-  document.getElementById("pin").addEventListener("input", e => {
-    e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
-    if (e.target.value.length === 6) handlePinInput();
-  });
+  SCHOOL_CATEGORIES: ["Government", "Aided"],
 
-  // Strict Numeric Enforcement on Code Fields
-  ["schoolCode", "udiseCode", "ddoCode"].forEach(id => {
-    document.getElementById(id).addEventListener("input", e => {
-      e.target.value = e.target.value.replace(/\D/g, "");
-    });
-  });
+  COURSES: [
+    "Computer Science and IT",
+    "Accountancy and Auditing",
+    "Civil Construction and Maintenance",
+    "Agriculture and Crop Production",
+    "Electrical and Domestic Appliances",
+    "Medical Laboratory Technician (MLT)",
+    "Tourism and Hospitality Management"
+  ],
 
-  // Reverification Lookup & Edited Badge Tracking
-  document.getElementById("fetchMasterBtn").addEventListener("click", handleFetchMasterRecord);
-  TRACKED_SETUP_FIELDS.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.addEventListener("input", () => EditTracker.check(id));
-      el.addEventListener("change", () => EditTracker.check(id));
-    }
-  });
+  ADMIN_DESIGNATIONS: [
+    "Principal", "Principal-in-Charge", "Director", "Deputy Director",
+    "Assistant Director", "Senior Superintendent", "Junior Superintendent",
+    "Senior Clerk", "Clerk", "Typist", "Lab Technical Assistant", "Office Attendant"
+  ],
 
-  document.querySelectorAll("select[data-other]").forEach(sel => {
-    sel.addEventListener("change", () => {
-      document.getElementById(sel.dataset.other).classList.toggle("show", sel.value === OTHER_VAL);
-      resetSetupCheckbox();
-    });
-  });
+  TEACHING_DESIGNATIONS: [
+    "Vocational Teacher (VT)",
+    "Non-Vocational Teacher (Sr)",
+    "Non-Vocational Teacher (Jr)",
+    "Vocational Instructor"
+  ],
 
-  document.querySelectorAll("#tab-setup input, #tab-setup select").forEach(el => {
-    if (el.id !== "chkSetupVerify") el.addEventListener("change", resetSetupCheckbox);
-  });
+  NON_VOCATIONAL_SUBJECTS: [
+    "English", "General Foundation Course (GFC)", "Physics", "Chemistry",
+    "Mathematics", "Biology", "Commerce", "Economics", "History", "Geography",
+    "Computer Science", "Accountancy", "Business Studies"
+  ],
 
-  document.querySelectorAll(".title-case").forEach(inp => {
-    inp.addEventListener("blur", () => { inp.value = toSmartTitleCase(inp.value, inp.classList.contains("name-only")); });
-  });
+  STATUSES: [
+    "Permanent", "Guest / Daily Wage", "On Deputation", "On Leave", "Additional Charge"
+  ],
 
-  document.getElementById("instEmail").addEventListener("blur", e => { e.target.value = cleanSpaces(e.target.value).toLowerCase(); });
-  document.getElementById("pasteCoords").addEventListener("change", e => parsePastedLocation(e.target.value));
-  document.getElementById("pasteCoords").addEventListener("paste", e => setTimeout(() => parsePastedLocation(e.target.value), 50));
-  document.getElementById("gpsBtn").addEventListener("click", handleDeviceGPS);
+  SPECIAL_ROLES: [
+    "NSS Programme Officer",
+    "Career Guidance & Counselling",
+    "IT / Portal Coordinator",
+    "SPARK / BIMS Handling",
+    "Exam Cell",
+    "SPC / NCC",
+    "PTA / SMC Secretary"
+  ],
 
-  ["latInput", "lngInput"].forEach(id => {
-    document.getElementById(id).addEventListener("change", () => {
-      const lat = parseFloat(document.getElementById("latInput").value);
-      const lng = parseFloat(document.getElementById("lngInput").value);
-      if (isValidKeralaCoord(lat, lng)) setGateCoordinates(lat, lng, true);
-    });
-  });
-
-  document.getElementById("addCourseBtn").addEventListener("click", () => {
-    hideAlert("adminAlert");
-    const name = getSelOrOther(document.getElementById("courseSelect"), document.getElementById("courseOther"));
-    const batches = Number(document.getElementById("courseBatches").value) || 1;
-    if (!name) return showAlert("adminAlert", "Select or enter a course name.");
-    if (state.setupCourses.some(c => c.name.toLowerCase() === name.toLowerCase())) {
-      return showAlert("adminAlert", `"${name}" is already added.`);
-    }
-    state.setupCourses.push({ name, batches });
-    document.getElementById("courseSelect").value = "";
-    document.getElementById("courseOther").value = "";
-    document.getElementById("courseOtherWrap").classList.remove("show");
-    document.getElementById("courseBatches").value = "1";
-    renderSetupCourses();
-    resetSetupCheckbox();
-  });
-
-  document.getElementById("chkSetupVerify").addEventListener("change", e => {
-    document.getElementById("saveSetupBtn").disabled = !e.target.checked;
-  });
-  document.getElementById("saveSetupBtn").addEventListener("click", handlePreviewSetup);
-
-  document.getElementById("resumeBtn").addEventListener("click", () => {
-    loadExistingInstitution(
-      cleanSpaces(document.getElementById("resumeCode").value).toUpperCase(),
-      cleanSpaces(document.getElementById("resumePin").value),
-      true
-    );
-  });
-
-  // Review Tab Controls
-  document.querySelectorAll("#filterPills .pill").forEach(p => {
-    p.addEventListener("click", () => {
-      document.querySelectorAll("#filterPills .pill").forEach(x => x.classList.remove("active"));
-      p.classList.add("active");
-      state.activeFilter = p.dataset.filter;
-      renderStaffFeed();
-    });
-  });
-
-  document.getElementById("jumpPendingBtn").addEventListener("click", () => {
-    document.querySelectorAll("#filterPills .pill").forEach(x => x.classList.toggle("active", x.dataset.filter === "pending"));
-    state.activeFilter = "pending";
-    renderStaffFeed();
-    document.getElementById("staffFeedContainer").scrollIntoView({ behavior: "smooth" });
-  });
-
-  document.getElementById("refreshStaffBtn").addEventListener("click", refreshStaffEntries);
-  document.getElementById("toggleManualAddBtn").addEventListener("click", () => {
-    const box = document.getElementById("manualAddBox");
-    box.style.display = box.style.display === "none" ? "block" : "none";
-  });
-  document.getElementById("closeManualAddBtn").addEventListener("click", () => {
-    document.getElementById("manualAddBox").style.display = "none";
-  });
-  document.getElementById("saveManualStaffBtn").addEventListener("click", handleAddManualStaff);
-  document.getElementById("chkFinalDeclaration").addEventListener("change", updateApprovalProgress);
-  document.getElementById("finalLockBtn").addEventListener("click", handlePreviewFinalLock);
-});
+  BLOOD_GROUPS: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
+};
