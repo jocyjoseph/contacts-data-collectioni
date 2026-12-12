@@ -489,3 +489,72 @@ async function executeSaveSetup(inst, courses) {
     btn.disabled = false; btn.textContent = "Preview Report & Save Setup";
   }
 }
+
+// =========================================================================
+// INSTANT INLINE VALIDATION FOR INSTITUTION SETUP FORM
+// =========================================================================
+document.addEventListener("DOMContentLoaded", () => {
+  const bindInstant = (id, validator) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("blur", () => {
+      const msg = validator(el.value);
+      setFieldFeedback(el, msg || "");
+    });
+    el.addEventListener("input", () => {
+      if (el.classList.contains("input-invalid") && !validator(el.value)) {
+        clearFieldFeedback(el);
+      }
+    });
+  };
+
+  bindInstant("schoolCode", v => {
+    if (!v.trim()) return "";
+    return isValidSchoolCode(v.trim()) ? "" : "School Code must be 6 digits starting with 9 (e.g., 901001).";
+  });
+
+  bindInstant("udiseCode", v => {
+    const d = v.replace(/\D/g, "");
+    if (!d) return "";
+    return isValidUdiseCode(d) ? "" : "UDISE+ Code must be 11 digits starting with 32.";
+  });
+
+  bindInstant("ddoCode", v => {
+    const d = v.replace(/\D/g, "");
+    if (!d) return "";
+    return isValidDdoCode(d) ? "" : "DDO Code must be exactly 10 digits.";
+  });
+
+  bindInstant("pin", v => {
+    if (!v.trim()) return "";
+    return isValidKeralaPin(v.trim()) ? "" : "Enter a valid 6-digit Kerala PIN (67–69xxxx).";
+  });
+
+  bindInstant("placeNameMl", v => {
+    if (!v.trim()) return "";
+    return isValidMalayalam(v.trim()) ? "" : "Enter Place Name in Malayalam Unicode only (no English letters).";
+  });
+
+  bindInstant("primaryPhone", v => {
+    if (!v.trim()) return "";
+    return isValidPhone(v.trim()) ? "" : "Enter a valid landline (with STD code) or 10-digit mobile.";
+  });
+
+  bindInstant("alternatePhone", v => {
+    const val = v.trim();
+    if (!val) return "";
+    if (!isValidPhone(val)) return "Enter a valid landline or 10-digit mobile.";
+    if (val === document.getElementById("primaryPhone").value.trim()) return "Alternate Phone must differ from Primary Phone.";
+    return "";
+  });
+
+  bindInstant("instEmail", v => {
+    if (!v.trim()) return "";
+    return isValidEmail(v.trim()) ? "" : "Enter a valid Official Email address.";
+  });
+
+  bindInstant("reviewPin", v => {
+    if (!v.trim()) return "";
+    return /^\d{4}$/.test(v.trim()) ? "" : "Review PIN must be exactly 4 digits.";
+  });
+});
