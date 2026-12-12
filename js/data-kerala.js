@@ -25,13 +25,13 @@ const CONFIG = {
   RO_DISTRICTS: ["Kollam", "Alappuzha", "Ernakulam", "Thrissur", "Malappuram", "Kozhikode", "Kannur"],
 
   REGIONAL_OFFICES: [
-    "Regional Office, Kollam",
-    "Regional Office, Chengannur",
-    "Regional Office, Ernakulam",
-    "Regional Office, Thrissur",
-    "Regional Office, Kuttippuram",
-    "Regional Office, Kozhikode",
-    "Regional Office, Payyannur"
+    "Kollam",
+    "Chengannur",
+    "Ernakulam",
+    "Thrissur",
+    "Kuttippuram",
+    "Vadakara",
+    "Payyannur"
   ],
 
   TALUKS_BY_DISTRICT: {
