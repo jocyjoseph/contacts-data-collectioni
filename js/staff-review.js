@@ -206,7 +206,7 @@ function buildStaffFormHTML(prefix, isSchool, courses, isMobileLayout = false) {
   `;
 }
 
-function wireStaffForm(prefix, isSchool, courses) {
+function wireStaffForm(prefix, isSchool, courses, editIdx = -1) {
   let category = "Administrative Staff";
   let customRoles = [];
   const $ = id => document.getElementById(`${prefix}_${id}`);
@@ -341,14 +341,131 @@ function wireStaffForm(prefix, isSchool, courses) {
   $("alsoTeaches").addEventListener("change", () => { refreshSubjectOptions(); updateVisibility(); });
   $("mob2").addEventListener("input", () => $("prefPanel").classList.toggle("show", isValidMobile($("mob2").value)));
 
-  $("name").addEventListener("blur", () => { $("name").value = toSmartTitleCase($("name").value, true); });
-  $("pen").addEventListener("blur", () => { $("pen").value = ($("pen").value || "").replace(/\D/g, ""); });
-  $("mob1").addEventListener("blur", () => { $("mob1").value = sanitizeMobile($("mob1").value); });
+  // =========================================================================
+  // INSTANT INLINE VALIDATION & LIVE PEN DUPLICATE CHECK
+  // =========================================================================
+  async function checkPenInstant() {
+    const penEl = $("pen");
+    const pen = (penEl.value || "").replace(/\D/g, "");
+    penEl.value = pen;
+    const isGuest = $("status").value === "Guest / Daily Wage";
+
+    if (!pen) {
+      clearFieldFeedback(penEl);
+      return;
+    }
+    if (!isValidPen(pen)) {
+      setFieldFeedback(penEl, "Enter a valid 6–7 digit PEN (no dummy patterns like 123456).", "error");
+      return;
+    }
+
+    // 1. Instant local check for Admin Manual/Edit mode
+    if (prefix !== "self") {
+      const dup = state.staffList.find((x, i) => i !== editIdx && x.pen === pen);
+      if (dup) {
+        setFieldFeedback(penEl, `PEN ${pen} is already listed under ${dup.name} in this institution.`, "error");
+        return;
+      }
+    }
+
+    // 2. Live backend check (same school vs. other schools)
+    const instCode = prefix === "self"
+      ? (state.selfInst ? state.selfInst.code : "")
+      : (state.activeInst ? state.activeInst.code : "");
+    if (!instCode) {
+      clearFieldFeedback(penEl);
+      return;
+    }
+
+    try {
+      const res = await fetch(`${CONFIG.APPS_SCRIPT_URL}?action=check_pen&code=${encodeURIComponent(instCode)}&pen=${encodeURIComponent(pen)}`, { redirect: "follow" });
+      const json = await res.json();
+      if (!json.success || penEl.value !== pen) return;
+
+      const msgs = [];
+      if (json.sameSchool) {
+        msgs.push(`PEN ${pen} is already registered under ${json.sameSchool.name} in this institution. If you continue and submit, the previous entry will be replaced.`);
+      }
+      if (json.otherSchools && json.otherSchools.length > 0) {
+        const names = [...new Set(json.otherSchools.map(o => `${o.instName} (${o.code})`))].join(", ");
+        msgs.push(`Note: PEN ${pen} is already registered at ${names}. You can still fill and submit this form if you are working in both schools/institutions.`);
+      }
+
+      if (msgs.length > 0) {
+        setFieldFeedback(penEl, msgs.join(" "), "warn");
+      } else {
+        clearFieldFeedback(penEl);
+      }
+    } catch (e) {
+      clearFieldFeedback(penEl);
+    }
+  }
+
+  $("pen").addEventListener("blur", checkPenInstant);
+  $("pen").addEventListener("input", () => {
+    if ($("pen").classList.contains("input-invalid") && isValidPen($("pen").value.replace(/\D/g, ""))) {
+      clearFieldFeedback($("pen"));
+    }
+  });
+
+  $("name").addEventListener("blur", () => {
+    $("name").value = toSmartTitleCase($("name").value, true);
+    if ($("name").value && !isValidName($("name").value)) {
+      setFieldFeedback($("name"), "Enter a valid Staff Name (letters, spaces, dots only).", "error");
+    } else {
+      clearFieldFeedback($("name"));
+    }
+  });
+  $("name").addEventListener("input", () => {
+    if ($("name").classList.contains("input-invalid") && isValidName($("name").value)) clearFieldFeedback($("name"));
+  });
+
+  $("mob1").addEventListener("blur", () => {
+    $("mob1").value = sanitizeMobile($("mob1").value);
+    if ($("mob1").value && !isValidMobile($("mob1").value)) {
+      setFieldFeedback($("mob1"), "Enter a valid 10-digit Primary Mobile.", "error");
+    } else {
+      clearFieldFeedback($("mob1"));
+    }
+  });
+  $("mob1").addEventListener("input", () => {
+    if ($("mob1").classList.contains("input-invalid") && isValidMobile(sanitizeMobile($("mob1").value))) clearFieldFeedback($("mob1"));
+  });
+
   $("mob2").addEventListener("blur", () => {
     $("mob2").value = sanitizeMobile($("mob2").value);
     $("prefPanel").classList.toggle("show", isValidMobile($("mob2").value));
+    const v = $("mob2").value;
+    if (!v) {
+      clearFieldFeedback($("mob2"));
+    } else if (!isValidMobile(v)) {
+      setFieldFeedback($("mob2"), "Alternate Mobile must be a valid 10-digit number.", "error");
+    } else if (v === sanitizeMobile($("mob1").value)) {
+      setFieldFeedback($("mob2"), "Alternate Mobile must differ from Primary Mobile.", "error");
+    } else {
+      clearFieldFeedback($("mob2"));
+    }
   });
-  $("email").addEventListener("blur", () => { $("email").value = cleanSpaces($("email").value).toLowerCase(); });
+
+  $("email").addEventListener("blur", () => {
+    $("email").value = cleanSpaces($("email").value).toLowerCase();
+    if ($("email").value && !isValidEmail($("email").value)) {
+      setFieldFeedback($("email"), "Enter a valid Email address (or leave blank).", "error");
+    } else {
+      clearFieldFeedback($("email"));
+    }
+  });
+
+  const validateDatesInstant = () => {
+    const dob = $("dob").value;
+    const svc = $("dojService").value;
+    const vhse = $("dojVhse").value;
+    const curr = $("doj").value;
+
+    setFieldFeedback($("dob"), (dob && svc && dob >= svc) ? "Date of Birth must be earlier than Date of Joining in Service." : "");
+    setFieldFeedback($("dojVhse"), (svc && vhse && vhse < svc) ? "DOJ in VHSE cannot be earlier than DOJ in Service." : "");
+    setFieldFeedback($("doj"), (vhse && curr && curr < vhse) ? "DOJ Current Institution cannot be earlier than DOJ in VHSE." : "");
+  };
 
   const syncSameDates = () => {
     if ($("sameAsService").checked) {
@@ -363,12 +480,15 @@ function wireStaffForm(prefix, isSchool, courses) {
     } else {
       $("doj").disabled = false;
     }
+    validateDatesInstant();
   };
 
   $("sameAsService").addEventListener("change", syncSameDates);
   $("sameAsVhse").addEventListener("change", syncSameDates);
+  $("dob").addEventListener("change", validateDatesInstant);
   $("dojService").addEventListener("change", syncSameDates);
   $("dojVhse").addEventListener("change", syncSameDates);
+  $("doj").addEventListener("change", validateDatesInstant);
 
   refreshSubjectOptions();
   updateVisibility();
@@ -483,6 +603,7 @@ function wireStaffForm(prefix, isSchool, courses) {
       ["status", "desig", "subject"].forEach(k => {
         $(k).value = ""; $(k + "Other").value = ""; $(k + "OtherWrap").classList.remove("show");
       });
+      ["pen", "name", "mob1", "mob2", "email", "dob", "dojService", "dojVhse", "doj"].forEach(k => clearFieldFeedback($(k)));
       $("pen").value = ""; $("name").value = ""; $("gender").value = ""; $("dob").value = "";
       $("alsoTeaches").checked = false;
       if (!(category === "Teaching Staff" && state.stickyCourse)) $("course").value = "";
@@ -664,7 +785,7 @@ window.toggleStaffDrawer = function(idx) {
     const isSchool = isSchoolType(state.activeInst.type);
     const prefix = `ed${idx}`;
     document.getElementById(`drawerForm_${idx}`).innerHTML = buildStaffFormHTML(prefix, isSchool, state.setupCourses, false);
-    drawerCtrls[idx] = wireStaffForm(prefix, isSchool, state.setupCourses);
+    drawerCtrls[idx] = wireStaffForm(prefix, isSchool, state.setupCourses, idx);
     drawerCtrls[idx].populate(state.staffList[idx]);
   }
 };
@@ -1045,7 +1166,7 @@ function buildEvidencePrintout(meta, submittedBy) {
 }
 
 // =========================================================================
-// YOUR LIFE SNAPSHOT — 15 QUOTES + 15 VARIATIONS + LIVE TICKER
+// YOUR LIFE SNAPSHOT — ROLE-AWARE QUOTES + 15 VARIATIONS + LIVE TICKER
 // =========================================================================
 let journeyTickerId = null;
 
@@ -1091,7 +1212,10 @@ function renderJourneySummary(inst, s) {
   updateTicker();
   journeyTickerId = setInterval(updateTicker, 1000);
 
-  const quote = CONFIG.MOTIVATING_QUOTES[Math.floor(Math.random() * CONFIG.MOTIVATING_QUOTES.length)];
+  // Teaching quotes strictly for Teaching Staff or Principals who also teach
+  const isTeacher = s.category.includes("Teaching") || !!s.alsoTeaches;
+  const quotePool = isTeacher ? CONFIG.TEACHING_QUOTES : CONFIG.GENERAL_QUOTES;
+  const quote = quotePool[Math.floor(Math.random() * quotePool.length)];
   document.getElementById("journeyQuote").textContent = quote;
 
   const name = `<strong>${escapeHtml(s.name)}</strong>`;
@@ -1119,18 +1243,18 @@ function renderJourneySummary(inst, s) {
   }
 
   const variations = [
-    [`Hello ${name}! Thank you for keeping your official profile up to date.`, `Serving as ${role} at ${instName}, your steady efforts help shape young lives every single day.`, svcPhrase, remPhrase, `Wishing you great health, fresh energy, and many proud moments ahead!`],
+    [`Hello ${name}! Thank you for keeping your official profile up to date.`, `Serving as ${role} at ${instName}, your steady efforts make a real difference every single day.`, svcPhrase, remPhrase, `Wishing you great health, fresh energy, and many proud moments ahead!`],
     [`Warm greetings, ${name}!`, `In your role as ${role} at ${instName}, you bring experience and care to everything you handle.`, svcPhrase, remPhrase, `May the days ahead bring you joy, peace, and continued success.`],
-    [`Great to have your record updated, ${name}!`, `Behind every well-run institution are dependable people like you—thank you for your work as ${role} at ${instName}.`, svcPhrase, remPhrase, `Here’s to many more fulfilling days with your colleagues and students.`],
+    [`Great to have your record updated, ${name}!`, `Behind every well-run institution are dependable people like you—thank you for your work as ${role} at ${instName}.`, svcPhrase, remPhrase, `Here’s to many more fulfilling days with your colleagues and community.`],
     [`Thank you, ${name}, for taking a moment to submit your details.`, `As ${role} at ${instName}, your dedication quietly makes a lasting difference.`, svcPhrase, remPhrase, `Keep shining and inspiring everyone around you!`],
-    [`A big thank you, ${name}!`, `Your presence as ${role} at ${instName} adds warmth, discipline, and purpose to the campus.`, svcPhrase, remPhrase, `Wishing you a wonderful journey ahead filled with good health and happiness.`],
+    [`A big thank you, ${name}!`, `Your presence as ${role} at ${instName} adds warmth, discipline, and purpose to the institution.`, svcPhrase, remPhrase, `Wishing you a wonderful journey ahead filled with good health and happiness.`],
     [`Hi ${name} — your details are safely recorded!`, `Working as ${role} at ${instName} is no small responsibility, and your commitment truly counts.`, svcPhrase, remPhrase, `May every upcoming chapter be even more rewarding than the last.`],
     [`Well done, ${name}!`, `As ${role} at ${instName}, you play a vital part in carrying the VHSE mission forward.`, svcPhrase, remPhrase, `Wishing you endless positivity and proud achievements in the years to come.`],
     [`Greetings, ${name}!`, `Every smooth day at ${instName} reflects the sincerity you put into your role as ${role}.`, svcPhrase, remPhrase, `Stay healthy, stay curious, and keep making a difference!`],
     [`Thank you for updating your profile, ${name}!`, `Serving as ${role} at ${instName}, your consistency and experience are assets to the entire department.`, svcPhrase, remPhrase, `May your path ahead be full of meaningful work and happy memories.`],
-    [`Hello ${name}, glad to have you on board!`, `As ${role} at ${instName}, the care you put into your duties leaves a mark that lasts well beyond the classroom or office.`, svcPhrase, remPhrase, `Wishing you strength, smiles, and continued excellence.`],
+    [`Hello ${name}, glad to have you on board!`, `As ${role} at ${instName}, the care you put into your duties leaves a mark that lasts well beyond the workday.`, svcPhrase, remPhrase, `Wishing you strength, smiles, and continued excellence.`],
     [`Appreciate your time, ${name}!`, `Your journey as ${role} at ${instName} is a wonderful blend of hard work and public service.`, svcPhrase, remPhrase, `Here’s to good health, great teamwork, and bright days ahead!`],
-    [`Namaskaram, ${name}!`, `As ${role} at ${instName}, your daily contribution helps build a stronger future for Kerala’s students.`, svcPhrase, remPhrase, `May the coming years bring you deep satisfaction and joy.`],
+    [`Namaskaram, ${name}!`, `As ${role} at ${instName}, your daily contribution helps build a stronger future for Kerala’s VHSE community.`, svcPhrase, remPhrase, `May the coming years bring you deep satisfaction and joy.`],
     [`Thanks a ton, ${name}!`, `People like you—serving faithfully as ${role} at ${instName}—are the true backbone of the VHSE wing.`, svcPhrase, remPhrase, `Wishing you vibrant health and many more reasons to smile.`],
     [`All set, ${name}!`, `From routine tasks to big milestones, your work as ${role} at ${instName} truly matters.`, svcPhrase, remPhrase, `Keep moving forward with pride—the best is yet to come!`],
     [`Wonderful, ${name}!`, `As ${role} at ${instName}, you’ve built a journey worth celebrating.`, svcPhrase, remPhrase, `Wishing you warmth, wisdom, and happiness in every step ahead!`]
