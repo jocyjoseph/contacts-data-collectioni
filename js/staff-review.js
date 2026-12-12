@@ -213,8 +213,9 @@ function wireStaffForm(prefix, isSchool, courses) {
 
   const cleanSchoolCourses = courses.map(c => extractCourseName(c)).filter(Boolean);
   const courseOptions = [...cleanSchoolCourses, "Common / Non-Vocational"];
+  const adminDesigs = isSchool ? CONFIG.SCHOOL_ADMIN_DESIGNATIONS : CONFIG.OFFICE_ADMIN_DESIGNATIONS;
 
-  populateSelect($("desig"), CONFIG.ADMIN_DESIGNATIONS, true);
+  populateSelect($("desig"), adminDesigs, true);
   populateSelect($("status"), CONFIG.STATUSES, true);
   populateSelect($("course"), courseOptions, true);
   populateSelect($("blood"), CONFIG.BLOOD_GROUPS, false, "-- Optional --");
@@ -314,7 +315,7 @@ function wireStaffForm(prefix, isSchool, courses) {
     if (isSchool) {
       $("btnAdmin").classList.toggle("active", category === "Administrative Staff");
       $("btnTeach").classList.toggle("active", category === "Teaching Staff");
-      populateSelect($("desig"), category === "Administrative Staff" ? CONFIG.ADMIN_DESIGNATIONS : CONFIG.TEACHING_DESIGNATIONS, true);
+      populateSelect($("desig"), category === "Administrative Staff" ? adminDesigs : CONFIG.TEACHING_DESIGNATIONS, true);
       $("desigOtherWrap").classList.remove("show");
       if (category === "Teaching Staff" && state.stickyCourse) $("course").value = state.stickyCourse;
     }
@@ -530,9 +531,11 @@ async function loadExistingInstitution(code, pin, switchToReview = true) {
     updateSetupUIByType();
     document.getElementById("district").value = d.district;
     handleDistrictChange();
+    if (d.regionalOffice) document.getElementById("regionalOffice").value = d.regionalOffice;
     document.getElementById("taluk").value = d.taluk || "";
     updateTreasuryDropdown();
     document.getElementById("localBodyType").value = d.localBodyType || "";
+    updateLocalBodySuggestions();
     document.getElementById("localBodyName").value = d.localBodyName || "";
     setSelVal(document.getElementById("treasury"), document.getElementById("treasuryOther"), document.getElementById("treasuryOtherWrap"), d.treasury || d.subTreasury || "");
     document.getElementById("pin").value = d.pin || "";
@@ -838,17 +841,16 @@ function handlePreviewSelfEntry() {
   const html = `
     <p style="margin-bottom:10px;">Check your details carefully before submitting:</p>
     <table class="summary-table">
-      <tr><th>Name &amp; PEN</th><td><strong>${escapeHtml(s.name)}</strong> (${escapeHtml(s.pen || "Guest / N/A")})</td></tr>
-      <tr><th>Gender &amp; DOB</th><td>${escapeHtml(s.gender || "—")} | DOB: ${escapeHtml(s.dob || "—")}</td></tr>
-      <tr><th>Category &amp; Status</th><td>${escapeHtml(s.category)} — ${escapeHtml(s.status)}</td></tr>
-      <tr><th>Designation</th><td>${escapeHtml(s.designation)}${s.subject ? `<br/>Subject: ${escapeHtml(s.subject)} (${escapeHtml(s.course)})` : ""}</td></tr>
-      <tr><th>Primary Mobile</th><td>${escapeHtml(s.primaryMobile)}</td></tr>
-      ${s.alternateMobile ? `<tr><th>Alternate Mobile</th><td>${escapeHtml(s.alternateMobile)}<br/><small>Calls: ${escapeHtml(s.callPref)} | WhatsApp: ${escapeHtml(s.waPref)}</small></td></tr>` : ""}
-      <tr><th>Email</th><td>${escapeHtml(s.email || "—")}</td></tr>
-      <tr><th>Blood Group</th><td>${escapeHtml(s.bloodGroup || "—")}${s.bloodDonate ? ` (Donate: ${escapeHtml(s.bloodDonate)})` : ""}</td></tr>
-      <tr><th>Joining Dates</th><td>Service: ${escapeHtml(s.dojService || "—")}<br/>VHSE: ${escapeHtml(s.dojVhse || "—")}<br/>Institution: ${escapeHtml(s.dateOfJoining || "—")}</td></tr>
-      <tr><th>Retirement Date</th><td>${escapeHtml(s.retirementDate || "—")}</td></tr>
-      <tr><th>Special Roles</th><td>${escapeHtml(s.specialRoles || "—")}</td></tr>
+      <tr><th>Staff Name</th><td><strong>${escapeHtml(s.name)}</strong></td><th>PEN</th><td>${escapeHtml(s.pen || "Guest / N/A")}</td></tr>
+      <tr><th>Gender</th><td>${escapeHtml(s.gender || "—")}</td><th>Date of Birth</th><td>${escapeHtml(s.dob || "—")}</td></tr>
+      <tr><th>Category</th><td>${escapeHtml(s.category)}</td><th>Employment Status</th><td>${escapeHtml(s.status)}</td></tr>
+      <tr><th>Designation</th><td>${escapeHtml(s.designation)}</td><th>Subject / Course</th><td>${s.subject ? escapeHtml(s.subject + " (" + s.course + ")") : "—"}</td></tr>
+      <tr><th>Primary Mobile</th><td>${escapeHtml(s.primaryMobile)}</td><th>Alternate Mobile</th><td>${escapeHtml(s.alternateMobile || "—")}</td></tr>
+      <tr><th>Call Preference</th><td>${escapeHtml(s.callPref)}</td><th>WhatsApp Preference</th><td>${escapeHtml(s.waPref)}</td></tr>
+      <tr><th>Email</th><td>${escapeHtml(s.email || "—")}</td><th>Blood Group</th><td>${escapeHtml(s.bloodGroup || "—")}${s.bloodDonate ? " (Donate: " + escapeHtml(s.bloodDonate) + ")" : ""}</td></tr>
+      <tr><th>DOJ in Service</th><td>${escapeHtml(s.dojService || "—")}</td><th>DOJ in VHSE</th><td>${escapeHtml(s.dojVhse || "—")}</td></tr>
+      <tr><th>DOJ Current Inst.</th><td>${escapeHtml(s.dateOfJoining || "—")}</td><th>Retirement Date</th><td>${escapeHtml(s.retirementDate || "—")}</td></tr>
+      <tr><th>Special Roles</th><td colspan="3">${escapeHtml(s.specialRoles || "—")}</td></tr>
     </table>
   `;
 
@@ -1043,36 +1045,39 @@ function buildEvidencePrintout(meta, submittedBy) {
 }
 
 // =========================================================================
-// FEEL-GOOD LIFE & SERVICE JOURNEY SUMMARY (Pure JS, Live Ticking Counter)
+// YOUR LIFE SNAPSHOT — 15 QUOTES + 15 VARIATIONS + LIVE TICKER
 // =========================================================================
 let journeyTickerId = null;
 
-function formatTenure(isoDate) {
-  if (!isoDate) return "";
-  const start = new Date(isoDate + "T00:00:00");
-  const now = new Date();
-  if (isNaN(start.getTime()) || start > now) return "";
-
-  let years = now.getFullYear() - start.getFullYear();
-  let months = now.getMonth() - start.getMonth();
-  if (now.getDate() < start.getDate()) months--;
+function formatDateSpan(fromDate, toDate) {
+  if (!fromDate || !toDate || isNaN(fromDate.getTime()) || isNaN(toDate.getTime()) || toDate < fromDate) return "";
+  let years = toDate.getFullYear() - fromDate.getFullYear();
+  let months = toDate.getMonth() - fromDate.getMonth();
+  if (toDate.getDate() < fromDate.getDate()) months--;
   if (months < 0) { years--; months += 12; }
-
   const parts = [];
   if (years > 0) parts.push(`${years} year${years > 1 ? "s" : ""}`);
   if (months > 0) parts.push(`${months} month${months > 1 ? "s" : ""}`);
   return parts.length ? parts.join(" and ") : "less than a month";
 }
 
+function formatTenure(isoDate) {
+  return isoDate ? formatDateSpan(new Date(isoDate + "T00:00:00"), new Date()) : "";
+}
+
+function formatTimeToRetirement(isoDate) {
+  return isoDate ? formatDateSpan(new Date(), new Date(isoDate + "T00:00:00")) : "";
+}
+
 function renderJourneySummary(inst, s) {
   if (journeyTickerId) clearInterval(journeyTickerId);
 
   const dobDate = s.dob ? new Date(s.dob + "T00:00:00") : null;
-  const tickerEl = document.getElementById("liveLivedCounter");
+  const sentenceEl = document.getElementById("liveLivedSentence");
 
   function updateTicker() {
     if (!dobDate || isNaN(dobDate.getTime())) {
-      tickerEl.innerHTML = "";
+      sentenceEl.textContent = "";
       return;
     }
     const diffSec = Math.max(0, Math.floor((Date.now() - dobDate.getTime()) / 1000));
@@ -1080,52 +1085,68 @@ function renderJourneySummary(inst, s) {
     const hours = Math.floor((diffSec % 86400) / 3600);
     const mins = Math.floor((diffSec % 3600) / 60);
     const secs = diffSec % 60;
-
-    tickerEl.innerHTML = `
-      <span class="ticker-pill">${days.toLocaleString()} Days</span>
-      <span class="ticker-pill">${hours} Hrs</span>
-      <span class="ticker-pill">${mins} Mins</span>
-      <span class="ticker-pill">${secs} Secs Lived</span>
-    `;
+    sentenceEl.innerHTML = `At this moment you have lived <span style="color:var(--primary);">${days.toLocaleString()}</span> days, <span style="color:var(--primary);">${hours}</span> Hrs, <span style="color:var(--primary);">${mins}</span> Mins, <span style="color:var(--primary);">${secs}</span> Secs.`;
   }
 
   updateTicker();
   journeyTickerId = setInterval(updateTicker, 1000);
 
-  const lines = [];
-  lines.push(`Hello <strong>${escapeHtml(s.name)}</strong> — thank you for taking a moment to keep your official record up to date!`);
+  const quote = CONFIG.MOTIVATING_QUOTES[Math.floor(Math.random() * CONFIG.MOTIVATING_QUOTES.length)];
+  document.getElementById("journeyQuote").textContent = quote;
 
-  const roleText = s.subject
-    ? `${escapeHtml(s.designation)} (${escapeHtml(s.subject)})`
-    : escapeHtml(s.designation);
-  lines.push(`As ${roleText} at <strong>${escapeHtml(inst.name)}</strong>, your everyday work helps shape students' futures and keeps the institution running smoothly.`);
+  const name = `<strong>${escapeHtml(s.name)}</strong>`;
+  const instName = `<strong>${escapeHtml(inst.name)}</strong>`;
+  const role = s.subject ? `${escapeHtml(s.designation)} (${escapeHtml(s.subject)})` : escapeHtml(s.designation);
+  const svc = formatTenure(s.dojService);
+  const vhse = formatTenure(s.dojVhse);
+  const curr = formatTenure(s.dateOfJoining);
+  const rem = formatTimeToRetirement(s.retirementDate);
 
-  const svcTenure = formatTenure(s.dojService);
-  const vhseTenure = formatTenure(s.dojVhse);
-  const instTenure = formatTenure(s.dateOfJoining);
+  const svcPhrase = svc
+    ? `You have contributed <strong>${svc}</strong> to Government service${vhse && s.dojVhse !== s.dojService ? ` (including <strong>${vhse}</strong> in VHSE)` : ""}${curr ? ` and <strong>${curr}</strong> at ${instName}` : ""}.`
+    : `Your work at ${instName} adds real strength to the VHSE family.`;
 
-  if (svcTenure) {
-    let tLine = `You have dedicated <strong>${svcTenure}</strong> to Government service`;
-    if (vhseTenure && s.dojVhse !== s.dojService) tLine += `, including <strong>${vhseTenure}</strong> in the VHSE wing`;
-    if (instTenure) tLine += `, and <strong>${instTenure}</strong> at this institution`;
-    lines.push(tLine + ".");
-  }
+  const remPhrase = rem
+    ? `With <strong>${rem}</strong> of rewarding service still ahead before a well-earned retirement, there are plenty of bright milestones yet to come!`
+    : `Every milestone you have achieved so far stands as a proud legacy of dedication.`;
 
+  const extras = [];
   if (s.specialRoles) {
-    lines.push(`Beyond your primary duties, taking on responsibilities like <strong>${escapeHtml(s.specialRoles.replace(/\s*\|\s*/g, ", "))}</strong> shows real commitment to your team.`);
+    extras.push(`Taking on additional charges like <strong>${escapeHtml(s.specialRoles.replace(/\s*\|\s*/g, ", "))}</strong> shows how deeply your team can count on you.`);
   }
-
   if (s.bloodDonate === "Yes") {
-    lines.push(`A special word of appreciation for your willingness to donate blood (${escapeHtml(s.bloodGroup)}) — that generosity can literally save lives.`);
+    extras.push(`A heartfelt thank you for your willingness to donate blood (${escapeHtml(s.bloodGroup)}) — a quiet act of generosity that saves lives.`);
   }
 
-  lines.push(`Every milestone behind you has built the experience you bring to work today, and the best chapters are still ahead. Wishing you continued health, joy, and fulfillment!`);
+  const variations = [
+    [`Hello ${name}! Thank you for keeping your official profile up to date.`, `Serving as ${role} at ${instName}, your steady efforts help shape young lives every single day.`, svcPhrase, remPhrase, `Wishing you great health, fresh energy, and many proud moments ahead!`],
+    [`Warm greetings, ${name}!`, `In your role as ${role} at ${instName}, you bring experience and care to everything you handle.`, svcPhrase, remPhrase, `May the days ahead bring you joy, peace, and continued success.`],
+    [`Great to have your record updated, ${name}!`, `Behind every well-run institution are dependable people like you—thank you for your work as ${role} at ${instName}.`, svcPhrase, remPhrase, `Here’s to many more fulfilling days with your colleagues and students.`],
+    [`Thank you, ${name}, for taking a moment to submit your details.`, `As ${role} at ${instName}, your dedication quietly makes a lasting difference.`, svcPhrase, remPhrase, `Keep shining and inspiring everyone around you!`],
+    [`A big thank you, ${name}!`, `Your presence as ${role} at ${instName} adds warmth, discipline, and purpose to the campus.`, svcPhrase, remPhrase, `Wishing you a wonderful journey ahead filled with good health and happiness.`],
+    [`Hi ${name} — your details are safely recorded!`, `Working as ${role} at ${instName} is no small responsibility, and your commitment truly counts.`, svcPhrase, remPhrase, `May every upcoming chapter be even more rewarding than the last.`],
+    [`Well done, ${name}!`, `As ${role} at ${instName}, you play a vital part in carrying the VHSE mission forward.`, svcPhrase, remPhrase, `Wishing you endless positivity and proud achievements in the years to come.`],
+    [`Greetings, ${name}!`, `Every smooth day at ${instName} reflects the sincerity you put into your role as ${role}.`, svcPhrase, remPhrase, `Stay healthy, stay curious, and keep making a difference!`],
+    [`Thank you for updating your profile, ${name}!`, `Serving as ${role} at ${instName}, your consistency and experience are assets to the entire department.`, svcPhrase, remPhrase, `May your path ahead be full of meaningful work and happy memories.`],
+    [`Hello ${name}, glad to have you on board!`, `As ${role} at ${instName}, the care you put into your duties leaves a mark that lasts well beyond the classroom or office.`, svcPhrase, remPhrase, `Wishing you strength, smiles, and continued excellence.`],
+    [`Appreciate your time, ${name}!`, `Your journey as ${role} at ${instName} is a wonderful blend of hard work and public service.`, svcPhrase, remPhrase, `Here’s to good health, great teamwork, and bright days ahead!`],
+    [`Namaskaram, ${name}!`, `As ${role} at ${instName}, your daily contribution helps build a stronger future for Kerala’s students.`, svcPhrase, remPhrase, `May the coming years bring you deep satisfaction and joy.`],
+    [`Thanks a ton, ${name}!`, `People like you—serving faithfully as ${role} at ${instName}—are the true backbone of the VHSE wing.`, svcPhrase, remPhrase, `Wishing you vibrant health and many more reasons to smile.`],
+    [`All set, ${name}!`, `From routine tasks to big milestones, your work as ${role} at ${instName} truly matters.`, svcPhrase, remPhrase, `Keep moving forward with pride—the best is yet to come!`],
+    [`Wonderful, ${name}!`, `As ${role} at ${instName}, you’ve built a journey worth celebrating.`, svcPhrase, remPhrase, `Wishing you warmth, wisdom, and happiness in every step ahead!`]
+  ];
 
-  const html = lines.map(l => `<p style="margin-bottom:6px;">${l}</p>`).join("");
-  document.getElementById("journeyText").innerHTML = html;
+  const chosen = variations[Math.floor(Math.random() * variations.length)];
+  const finalLines = [...chosen.slice(0, 4), ...extras, chosen[4]];
+
+  document.getElementById("journeyText").innerHTML = finalLines.map(l => `<p style="margin-bottom:6px;">${l}</p>`).join("");
 
   document.getElementById("copyJourneyBtn").onclick = () => {
-    const plain = document.getElementById("journeyText").innerText;
+    const plain = [
+      sentenceEl.innerText,
+      document.getElementById("journeyQuote").innerText,
+      document.getElementById("journeyText").innerText
+    ].filter(Boolean).join("\n\n");
     navigator.clipboard.writeText(plain);
     document.getElementById("copyJourneyBtn").textContent = "Copied!";
     setTimeout(() => { document.getElementById("copyJourneyBtn").textContent = "Copy Snapshot"; }, 2000);
