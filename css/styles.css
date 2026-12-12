@@ -403,3 +403,21 @@ table.summary-table th { background: #f1f5f9; width: 32%; color: #334155; }
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+/* Instant Inline Validation & PEN Duplicate Feedback */
+.input-invalid {
+  border-color: #dc2626 !important;
+  background-color: #fef2f2 !important;
+}
+.input-warn {
+  border-color: #d97706 !important;
+  background-color: #fffbeb !important;
+}
+.field-feedback {
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.field-feedback.error { color: #dc2626; }
+.field-feedback.warn { color: #b45309; }
