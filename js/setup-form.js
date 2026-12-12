@@ -3,9 +3,9 @@
 // =========================================================================
 
 const TRACKED_SETUP_FIELDS = [
-  "district", "taluk", "localBodyType", "localBodyName", "treasury",
-  "pin", "postOffice", "schoolCategory", "schoolGender", "udiseCode",
-  "ddoCode", "instName", "placeNameMl", "address1", "address2",
+  "district", "regionalOffice", "taluk", "localBodyType", "localBodyName",
+  "treasury", "pin", "postOffice", "schoolCategory", "schoolGender",
+  "udiseCode", "ddoCode", "instName", "placeNameMl", "address1", "address2",
   "primaryPhone", "alternatePhone", "instEmail", "latInput", "lngInput", "campusNote"
 ];
 
@@ -87,12 +87,13 @@ function handleDeviceGPS() {
   );
 }
 
-// 1. Institution Type -> Contextual District Dropdown & Dynamic Labels
+// 1. Institution Type -> Contextual District, Regional Office & Dynamic Labels
 function updateSetupUIByType() {
   const type = document.getElementById("instType").value;
   const isSchool = type === "School";
   const isDir = type === "Directorate";
 
+  document.getElementById("wrapRO").style.display = isDir ? "none" : "flex";
   document.getElementById("wrapSchoolCode").style.display = isSchool ? "flex" : "none";
   document.getElementById("wrapSchoolCategory").style.display = isSchool ? "flex" : "none";
   document.getElementById("wrapSchoolGender").style.display = isSchool ? "flex" : "none";
@@ -102,6 +103,8 @@ function updateSetupUIByType() {
   document.getElementById("lblInstName").innerHTML = `Official ${type} Name <span class="req">*</span>`;
   document.getElementById("lblPrimaryPhone").innerHTML = `${type} Phone (Primary) <span class="req">*</span>`;
   document.getElementById("lblInstEmail").innerHTML = `${type} Email <span class="req">*</span>`;
+
+  populateSelect(document.getElementById("regionalOffice"), CONFIG.REGIONAL_OFFICES, false, "-- Select Regional Office --");
 
   const distSel = document.getElementById("district");
   let distList = CONFIG.DISTRICTS;
@@ -122,15 +125,33 @@ function updateSetupUIByType() {
   resetSetupCheckbox();
 }
 
-// 2. District -> Taluks + District Treasuries + Map Pan
+// 2. District -> Auto-populate Regional Office, Taluks, Local Bodies, Treasuries & Map Pan
 function handleDistrictChange() {
   const distName = document.getElementById("district").value;
+  const distObj = CONFIG.DISTRICTS.find(x => x.name === distName);
+
+  if (distObj) {
+    document.getElementById("regionalOffice").value = distObj.ro;
+  } else {
+    document.getElementById("regionalOffice").value = "";
+  }
+
   const taluks = CONFIG.TALUKS_BY_DISTRICT[distName] || [];
   populateSelect(document.getElementById("taluk"), taluks, false, "-- Select Taluk --");
+  updateLocalBodySuggestions();
   updateTreasuryDropdown();
 
-  const d = CONFIG.DISTRICTS.find(x => x.name === distName);
-  if (d && leafletMap && !gateMarker) leafletMap.setView([d.lat, d.lng], 11);
+  if (distObj && leafletMap && !gateMarker) leafletMap.setView([distObj.lat, distObj.lng], 11);
+}
+
+// 2b. District + Local Body Type -> Autocomplete Urban Local Bodies
+function updateLocalBodySuggestions() {
+  const dist = document.getElementById("district").value;
+  const lbType = document.getElementById("localBodyType").value;
+  const dl = document.getElementById("localBodyList");
+  if (!dl) return;
+  const items = (CONFIG.URBAN_LOCAL_BODIES[dist] && CONFIG.URBAN_LOCAL_BODIES[dist][lbType]) || [];
+  dl.innerHTML = items.map(name => `<option value="${escapeHtml(name)}"></option>`).join("");
 }
 
 // 3. District + Taluk -> Contextual Treasury Dropdown (Sub-Treasury + Nearest District Treasuries)
@@ -229,11 +250,17 @@ async function handleFetchMasterRecord() {
       document.getElementById("district").value = d.district;
       handleDistrictChange();
     }
+    if (d.regionalOffice) {
+      document.getElementById("regionalOffice").value = d.regionalOffice;
+    }
     if (d.taluk) {
       document.getElementById("taluk").value = d.taluk;
       updateTreasuryDropdown();
     }
-    if (d.localBodyType) document.getElementById("localBodyType").value = d.localBodyType;
+    if (d.localBodyType) {
+      document.getElementById("localBodyType").value = d.localBodyType;
+      updateLocalBodySuggestions();
+    }
     if (d.localBodyName) document.getElementById("localBodyName").value = d.localBodyName;
     if (d.treasury) setSelVal(document.getElementById("treasury"), document.getElementById("treasuryOther"), document.getElementById("treasuryOtherWrap"), d.treasury);
     if (d.pin) {
@@ -294,7 +321,7 @@ function collectAndValidateSetup() {
   const isSchool = type === "School";
   const district = document.getElementById("district").value;
   const distObj = CONFIG.DISTRICTS.find(d => d.name === district);
-  const regionalOffice = type === "Directorate" ? "" : (distObj ? distObj.ro : "");
+  const regionalOffice = type === "Directorate" ? "" : (document.getElementById("regionalOffice").value || (distObj ? distObj.ro : ""));
 
   let code = "";
   if (isSchool) {
@@ -348,6 +375,7 @@ function collectAndValidateSetup() {
   };
 
   if (!district || !inst.taluk) return { error: "District and Taluk are required." };
+  if (type !== "Directorate" && !inst.regionalOffice) return { error: "VHSE Regional Office is required." };
   if (!inst.localBodyType || !inst.localBodyName) return { error: "Local Body Type and Name are required." };
   if (!isValidKeralaPin(inst.pin)) return { error: "Enter a valid 6-digit Kerala PIN (starting with 67, 68, or 69)." };
   if (!inst.postOffice) return { error: "Select or enter Post Office." };
@@ -377,15 +405,17 @@ function handlePreviewSetup() {
   const summaryHtml = `
     <p style="margin-bottom:10px;">Please verify all details below before saving:</p>
     <table class="summary-table">
-      <tr><th>Institution</th><td><strong>${escapeHtml(d.name)}</strong> (${escapeHtml(d.code)}) — ${escapeHtml(d.type)}</td></tr>
-      <tr><th>Place (Malayalam)</th><td>${escapeHtml(d.placeNameMl)}</td></tr>
-      <tr><th>District / RO</th><td>${escapeHtml(d.district)}${d.regionalOffice ? " | " + escapeHtml(d.regionalOffice) : ""}</td></tr>
-      ${d.type === "School" ? `<tr><th>Category / Gender / UDISE+</th><td>${escapeHtml(d.schoolCategory)} | ${escapeHtml(d.schoolGender)} | UDISE+: ${escapeHtml(d.udiseCode || "—")}</td></tr>` : ""}
-      <tr><th>Address</th><td>${escapeHtml([d.address1, d.address2, d.postOffice, "PIN: " + d.pin, "Taluk: " + d.taluk, d.localBodyName + " (" + d.localBodyType + ")"].filter(Boolean).join(", "))}</td></tr>
-      <tr><th>Treasury / DDO</th><td>${escapeHtml(d.treasury || "—")} | DDO: ${escapeHtml(d.ddoCode || "—")}</td></tr>
-      <tr><th>Phones &amp; Email</th><td>${escapeHtml(d.primaryPhone)}${d.alternatePhone ? " / " + escapeHtml(d.alternatePhone) : ""} | ${escapeHtml(d.email)}</td></tr>
-      <tr><th>Entrance Gate GPS</th><td>${escapeHtml(d.latitude)}, ${escapeHtml(d.longitude)}${d.campusNote ? "<br/><small>" + escapeHtml(d.campusNote) + "</small>" : ""}</td></tr>
-      ${d.type === "School" ? `<tr><th>Courses &amp; Batches</th><td>${coursesHtml}</td></tr>` : ""}
+      <tr><th>Code</th><td><strong>${escapeHtml(d.code)}</strong></td><th>Institution Type</th><td>${escapeHtml(d.type)}</td></tr>
+      <tr><th>Official Name</th><td><strong>${escapeHtml(d.name)}</strong></td><th>Place (Malayalam)</th><td>${escapeHtml(d.placeNameMl)}</td></tr>
+      <tr><th>District</th><td>${escapeHtml(d.district)}</td><th>Regional Office</th><td>${escapeHtml(d.regionalOffice || "—")}</td></tr>
+      <tr><th>Taluk</th><td>${escapeHtml(d.taluk)}</td><th>Local Body</th><td>${escapeHtml(d.localBodyName)} (${escapeHtml(d.localBodyType)})</td></tr>
+      <tr><th>Treasury</th><td>${escapeHtml(d.treasury || "—")}</td><th>PIN / Post Office</th><td>${escapeHtml(d.pin)} — ${escapeHtml(d.postOffice)}</td></tr>
+      ${d.type === "School" ? `<tr><th>Category / Gender</th><td>${escapeHtml(d.schoolCategory)} / ${escapeHtml(d.schoolGender)}</td><th>UDISE+ Code</th><td>${escapeHtml(d.udiseCode || "—")}</td></tr>` : ""}
+      <tr><th>DDO Code</th><td>${escapeHtml(d.ddoCode || "—")}</td><th>Official Email</th><td>${escapeHtml(d.email)}</td></tr>
+      <tr><th>Primary Phone</th><td>${escapeHtml(d.primaryPhone)}</td><th>Alternate Phone</th><td>${escapeHtml(d.alternatePhone || "—")}</td></tr>
+      <tr><th>Address Line 1</th><td>${escapeHtml(d.address1)}</td><th>Address Line 2</th><td>${escapeHtml(d.address2 || "—")}</td></tr>
+      <tr><th>Entrance Gate GPS</th><td>${escapeHtml(d.latitude)}, ${escapeHtml(d.longitude)}</td><th>Campus Note</th><td>${escapeHtml(d.campusNote || "—")}</td></tr>
+      ${d.type === "School" ? `<tr><th>Courses &amp; Batches</th><td colspan="3">${coursesHtml}</td></tr>` : ""}
     </table>
   `;
 
